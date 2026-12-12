@@ -1,8 +1,8 @@
 import { command, getRequestEvent } from '$app/server';
 import { error } from '@sveltejs/kit';
 import { type } from 'arktype';
-import { requireUser, tetraCall } from '#lib/server/session.js';
-import type { PasskeySummary, WebAuthnOptionsJson } from '#lib/server/tetra/index.js';
+import { requireUser, kermoCall } from '#lib/server/session.js';
+import type { PasskeySummary, WebAuthnOptionsJson } from '#lib/server/kermo/index.js';
 import { serverT } from '#lib/server/i18n.js';
 
 export type AccountSecurity = {
@@ -17,12 +17,12 @@ export type AccountSecurity = {
 export const getAccountSecurity = command(async (): Promise<AccountSecurity> => {
 	requireUser();
 	const [status, access] = await Promise.all([
-		tetraCall('account.status', {}),
-		tetraCall('access.get', {})
+		kermoCall('account.status', {}),
+		kermoCall('access.get', {})
 	]);
 	const passkeysAvailable = status.passkeys_available && access.passkeys_available;
 	const { passkeys } = passkeysAvailable
-		? await tetraCall('account.passkey_list', {})
+		? await kermoCall('account.passkey_list', {})
 		: { passkeys: [] };
 	return {
 		totpEnrolled: status.totp_enrolled,
@@ -36,7 +36,7 @@ export const getAccountSecurity = command(async (): Promise<AccountSecurity> => 
 
 // --- TOTP --------------------------------------------------------------------
 
-/** Tetra's enrollment id stays server-side, keyed by the dashboard session. */
+/** Kermo's enrollment id stays server-side, keyed by the dashboard session. */
 const totpEnrollments = new Map<string, { enrollment: string; expiresAt: number }>();
 const passkeyRegistrations = new Map<string, { ceremony: string; expiresAt: number }>();
 
@@ -57,7 +57,7 @@ function takeFresh<T extends { expiresAt: number }>(map: Map<string, T>, key: st
 
 export const beginTotpEnrollment = command(async () => {
 	requireUser();
-	const result = await tetraCall('account.totp_begin', {});
+	const result = await kermoCall('account.totp_begin', {});
 	totpEnrollments.set(sessionKey(), {
 		enrollment: result.enrollment,
 		expiresAt: result.expires_at * 1000
@@ -75,12 +75,12 @@ export const confirmTotpEnrollment = command(codeParams, async ({ code }) => {
 		totpEnrollments.delete(key);
 		error(400, serverT('errors.setupExpired'));
 	}
-	const result = await tetraCall('account.totp_confirm', {
+	const result = await kermoCall('account.totp_confirm', {
 		enrollment: pending.enrollment,
 		code: code.replace(/\s/g, '')
 	});
 	totpEnrollments.delete(key);
-	// Tetra stores only hashes; these are shown once.
+	// Kermo stores only hashes; these are shown once.
 	return { recoveryCodes: result.recovery_codes };
 });
 
@@ -96,12 +96,12 @@ function verification(params: { method: 'totp' | 'recovery_code'; code: string }
 
 export const disableTotp = command(verificationParams, async (params) => {
 	requireUser();
-	await tetraCall('account.totp_disable', verification(params));
+	await kermoCall('account.totp_disable', verification(params));
 });
 
 export const regenerateRecoveryCodes = command(verificationParams, async (params) => {
 	requireUser();
-	const result = await tetraCall('account.recovery_regenerate', verification(params));
+	const result = await kermoCall('account.recovery_regenerate', verification(params));
 	return { recoveryCodes: result.recovery_codes };
 });
 
@@ -111,7 +111,7 @@ export const beginPasskeyRegistration = command(
 	type({ name: 'string' }),
 	async ({ name }): Promise<{ options: WebAuthnOptionsJson }> => {
 		requireUser();
-		const result = await tetraCall('account.passkey_register_begin', {
+		const result = await kermoCall('account.passkey_register_begin', {
 			name: name.trim() || undefined
 		});
 		passkeyRegistrations.set(sessionKey(), {
@@ -134,7 +134,7 @@ export const finishPasskeyRegistration = command(
 		} catch {
 			error(400, serverT('errors.passkeyInvalidResponse'));
 		}
-		return tetraCall('account.passkey_register_finish', {
+		return kermoCall('account.passkey_register_finish', {
 			ceremony: pending.ceremony,
 			credential,
 			name: name.trim() || undefined
@@ -144,5 +144,5 @@ export const finishPasskeyRegistration = command(
 
 export const removePasskey = command(type({ id: 'string' }), async ({ id }) => {
 	requireUser();
-	await tetraCall('account.passkey_remove', { id });
+	await kermoCall('account.passkey_remove', { id });
 });

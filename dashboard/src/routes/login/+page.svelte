@@ -110,12 +110,12 @@
 		</div>
 
 		<div class="space-y-5">
-			{#if !data.tetraReachable}
+			{#if !data.kermoReachable}
 				<div
 					class="flex items-center gap-2 border border-red-700 bg-red-950 px-3 py-2 text-sm text-red-400"
 				>
 					<AlertCircle class="size-4 shrink-0" />
-					{t('login.tetraUnreachable')}
+					{t('login.kermoUnreachable')}
 				</div>
 			{:else if data.setupRequired}
 				<p class="border border-border px-3 py-2 text-sm text-muted-foreground">

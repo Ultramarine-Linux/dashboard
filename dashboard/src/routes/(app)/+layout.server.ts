@@ -19,7 +19,7 @@ export const load: LayoutServerLoad = async ({ locals, depends }) => {
 
 	const [featureFlags, host] = await Promise.all([
 		accessibilityFixtureEnabled ? accessibilityFixtureFeatureFlags : getFeatureFlags(),
-		// Best-effort, so admin pages still load when Tetra is down; the server
+		// Best-effort, so admin pages still load when Kermo is down; the server
 		// pages' layout retries and surfaces the error.
 		getHostSummary().catch((): HostSummary | null => null)
 	]);

@@ -1,6 +1,6 @@
 import type Sqlite from 'better-sqlite3';
 import { readAppSchema, readDatabaseSchema } from './db/snapshots';
-import { isTetraError, type TetraErrorCode } from './tetra/protocol';
+import { isKermoError, type KermoErrorCode } from './kermo/protocol';
 
 /**
  * The `/health` checks. Update checks (a new bootc deployment, a new image)
@@ -9,7 +9,7 @@ import { isTetraError, type TetraErrorCode } from './tetra/protocol';
 
 export const HEALTH_TIMEOUT_MS = 5_000;
 
-export type HealthCheckName = 'database' | 'migrations' | 'tetra';
+export type HealthCheckName = 'database' | 'migrations' | 'kermo';
 
 export type HealthReport = { ok: boolean; failed: HealthCheckName[] };
 
@@ -17,8 +17,8 @@ export type HealthDependencies = {
 	/** The open database connection, opening (and migrating) it if needed. */
 	openDatabase: () => Promise<Sqlite.Database>;
 	migrationsFolder: string;
-	/** A request Tetra must answer, not just a cached connection. */
-	pingTetra: () => Promise<unknown>;
+	/** A request Kermo must answer, not just a cached connection. */
+	pingKermo: () => Promise<unknown>;
 	timeoutMs?: number;
 	log?: Pick<Console, 'error'>;
 };
@@ -66,28 +66,28 @@ async function checkDatabase(deps: HealthDependencies, timeoutMs: number) {
 }
 
 /**
- * Errors Tetra answers a working, correctly identified dashboard with when it
- * is busy. Tetra is up, so they don't fail the check. Anything else (no
+ * Errors Kermo answers a working, correctly identified dashboard with when it
+ * is busy. Kermo is up, so they don't fail the check. Anything else (no
  * socket, no answer, the wrong peer, an internal error) does.
  */
-const BUSY_CODES: readonly TetraErrorCode[] = ['rate_limited', 'queue_full'];
+const BUSY_CODES: readonly KermoErrorCode[] = ['rate_limited', 'queue_full'];
 
-async function checkTetra(deps: HealthDependencies, timeoutMs: number) {
+async function checkKermo(deps: HealthDependencies, timeoutMs: number) {
 	try {
-		await withTimeout(deps.pingTetra(), timeoutMs, 'Tetra');
+		await withTimeout(deps.pingKermo(), timeoutMs, 'Kermo');
 		return [];
 	} catch (cause) {
-		if (isTetraError(cause) && BUSY_CODES.includes(cause.code)) return [];
-		deps.log?.error('[health] tetra:', cause);
-		return ['tetra'] satisfies HealthCheckName[];
+		if (isKermoError(cause) && BUSY_CODES.includes(cause.code)) return [];
+		deps.log?.error('[health] kermo:', cause);
+		return ['kermo'] satisfies HealthCheckName[];
 	}
 }
 
 /**
  * Share one run of `check` between concurrent callers until it settles. The
- * health route wraps both the whole check and the Tetra ping, so polling
- * `/health` (which Caddy serves publicly) sends Tetra at most one request at a
- * time, even when checks time out before Tetra answers.
+ * health route wraps both the whole check and the Kermo ping, so polling
+ * `/health` (which Caddy serves publicly) sends Kermo at most one request at a
+ * time, even when checks time out before Kermo answers.
  */
 export function singleFlight<T>(check: () => Promise<T>): () => Promise<T> {
 	let running: Promise<T> | null = null;
@@ -99,7 +99,7 @@ export function singleFlight<T>(check: () => Promise<T>): () => Promise<T> {
 
 export async function checkHealth(deps: HealthDependencies): Promise<HealthReport> {
 	const timeoutMs = deps.timeoutMs ?? HEALTH_TIMEOUT_MS;
-	const results = await Promise.all([checkDatabase(deps, timeoutMs), checkTetra(deps, timeoutMs)]);
+	const results = await Promise.all([checkDatabase(deps, timeoutMs), checkKermo(deps, timeoutMs)]);
 	const failed = results.flat();
 	return { ok: failed.length === 0, failed };
 }

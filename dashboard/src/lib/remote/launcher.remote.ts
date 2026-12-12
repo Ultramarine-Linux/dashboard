@@ -1,19 +1,19 @@
 import { command } from '$app/server';
 import { type } from 'arktype';
-import { requireAdmin, requireUser, tetraCall } from '#lib/server/session.js';
+import { requireAdmin, requireUser, kermoCall } from '#lib/server/session.js';
 import type { LauncherEntry, LauncherVisibility } from '#lib/permissions.js';
 
-/** The Services page: only the entries Tetra says this user can see. */
+/** The Services page: only the entries Kermo says this user can see. */
 export const listLauncherEntries = command(async (): Promise<LauncherEntry[]> => {
 	requireUser();
-	const { entries } = await tetraCall('launcher.list', {});
+	const { entries } = await kermoCall('launcher.list', {});
 	return entries;
 });
 
-/** One entry, as Tetra has it now; used before editing. */
+/** One entry, as Kermo has it now; used before editing. */
 export const getLauncherEntry = command(type({ id: 'string' }), async ({ id }) => {
 	requireUser();
-	const { entry } = await tetraCall('launcher.get', { id });
+	const { entry } = await kermoCall('launcher.get', { id });
 	return entry;
 });
 
@@ -45,7 +45,7 @@ export const saveLauncherEntry = command(entryParams, async (params) => {
 		params.visibility === 'members'
 			? { kind: 'members', users: splitNames(params.users), groups: splitNames(params.groups) }
 			: { kind: params.visibility };
-	const { entry } = await tetraCall('launcher.set', {
+	const { entry } = await kermoCall('launcher.set', {
 		...(params.id ? { id: params.id } : {}),
 		entry: {
 			name: params.name.trim(),
@@ -60,5 +60,5 @@ export const saveLauncherEntry = command(entryParams, async (params) => {
 
 export const removeLauncherEntry = command(type({ id: 'string' }), async ({ id }) => {
 	requireAdmin();
-	await tetraCall('launcher.remove', { id });
+	await kermoCall('launcher.remove', { id });
 });

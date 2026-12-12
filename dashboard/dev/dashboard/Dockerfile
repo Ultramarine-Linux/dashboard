@@ -1,5 +1,5 @@
 # Development server (vite dev) for the compose stack. Only a dev server can
-# use TETRA_MOCK=1: production builds refuse to start with it set. Build from
+# use KERMO_MOCK=1: production builds refuse to start with it set. Build from
 # the repository root; dev/compose.yaml mounts src/ and static/ over the
 # copies below for live reload.
 FROM docker.io/library/node:24-trixie-slim

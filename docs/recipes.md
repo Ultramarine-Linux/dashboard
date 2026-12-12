@@ -1,7 +1,7 @@
 # Recipe catalogs
 
 **Apps** cooks applications from recipes and deploys them as Quadlets, so the
-server needs Tetra, Podman and systemd's Quadlet support. The app pages live in
+server needs Kermo, Podman and systemd's Quadlet support. The app pages live in
 `dashboard/src/routes/(app)/(server)/apps`, and the catalog code in
 `dashboard/src/lib/apps` and `dashboard/src/lib/server/recipes`.
 
@@ -18,8 +18,8 @@ A catalog is `<base>/index.json` plus one content-addressed bundle per recipe.
 Each index entry's `bundle` is a plain relative path under the catalog, and
 paths that could leave it (`..`, absolute paths, other origins) are rejected.
 Every bundle is checked against its index entry: same id and version, and a
-recomputed digest (Tetra's `bundle_sha256`) that matches both the index's and
-the bundle's own. Tetra recomputes the digest again when it installs.
+recomputed digest (Kermo's `bundle_sha256`) that matches both the index's and
+the bundle's own. Kermo recomputes the digest again when it installs.
 
 ## Refreshing
 

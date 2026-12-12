@@ -2,18 +2,18 @@ import { error, type Cookies, type RequestEvent } from '@sveltejs/kit';
 import { dev } from '$app/env';
 import { getRequestEvent } from '$app/server';
 import {
-	getTetra,
-	isTetraError,
+	getKermo,
+	isKermoError,
 	type AuthenticatedResult,
-	type TetraErrorCode,
-	type TetraOp,
-	type TetraParams,
-	type TetraResult
-} from '#lib/server/tetra/index.js';
+	type KermoErrorCode,
+	type KermoOp,
+	type KermoParams,
+	type KermoResult
+} from '#lib/server/kermo/index.js';
 import { serverT } from '#lib/server/i18n.js';
 
 /**
- * Tetra issues session tokens; the dashboard only keeps them in an httpOnly
+ * Kermo issues session tokens; the dashboard only keeps them in an httpOnly
  * cookie and sends them with every call. It never decides who someone is.
  */
 export const SESSION_COOKIE = 'um_session';
@@ -59,18 +59,18 @@ export function safeRedirectTarget(value: string | null | undefined) {
 
 export function requireUser() {
 	const { locals } = getRequestEvent();
-	if (!locals.user || !locals.tetraToken) error(401, serverT('errors.authRequired'));
+	if (!locals.user || !locals.kermoToken) error(401, serverT('errors.authRequired'));
 	return locals.user;
 }
 
-/** A convenience check; Tetra re-checks administrator status on every action. */
+/** A convenience check; Kermo re-checks administrator status on every action. */
 export function requireAdmin() {
 	const user = requireUser();
 	if (!user.admin) error(403, serverT('errors.adminRequired'));
 	return user;
 }
 
-const httpStatusForTetraError: Partial<Record<TetraErrorCode, number>> = {
+const httpStatusForKermoError: Partial<Record<KermoErrorCode, number>> = {
 	bad_request: 400,
 	invalid_credentials: 400,
 	passkeys_unavailable: 400,
@@ -83,9 +83,9 @@ const httpStatusForTetraError: Partial<Record<TetraErrorCode, number>> = {
 	queue_full: 503
 };
 
-/** Turn a Tetra failure into the matching HTTP error. */
-export function throwTetraError(cause: unknown): never {
-	if (!isTetraError(cause)) throw cause;
+/** Turn a Kermo failure into the matching HTTP error. */
+export function throwKermoError(cause: unknown): never {
+	if (!isKermoError(cause)) throw cause;
 
 	if (cause.code === 'unauthenticated') {
 		clearSessionCookie(getRequestEvent().cookies);
@@ -97,21 +97,21 @@ export function throwTetraError(cause: unknown): never {
 	if (cause.code === 'rate_limited') {
 		error(429, serverT('errors.rateLimited', { seconds: cause.retryAfter ?? 30 }));
 	}
-	const status = httpStatusForTetraError[cause.code];
+	const status = httpStatusForKermoError[cause.code];
 	if (status) error(status, cause.message);
 	throw cause;
 }
 
-/** Call Tetra with the current user's session token. */
-export async function tetraCall<O extends TetraOp>(
+/** Call Kermo with the current user's session token. */
+export async function kermoCall<O extends KermoOp>(
 	op: O,
-	params: TetraParams<O>
-): Promise<TetraResult<O>> {
+	params: KermoParams<O>
+): Promise<KermoResult<O>> {
 	const { locals } = getRequestEvent();
-	if (!locals.tetraToken) error(401, serverT('errors.authRequired'));
+	if (!locals.kermoToken) error(401, serverT('errors.authRequired'));
 	try {
-		return await getTetra().call(op, params, locals.tetraToken);
+		return await getKermo().call(op, params, locals.kermoToken);
 	} catch (cause) {
-		throwTetraError(cause);
+		throwKermoError(cause);
 	}
 }

@@ -309,7 +309,7 @@ export async function recipeDisplayNames(
  * parameters come from the recipe stored in the app's manifest (exactly what
  * was installed); labels are translated from the matching catalog recipe when
  * there is one (by the manifest's source URL, else the same id in the Fyra
- * Labs catalog). Tetra hides an inline recipe that spells out a secret's
+ * Labs catalog). Kermo hides an inline recipe that spells out a secret's
  * default; then the catalog recipe stands in if it's the same version.
  */
 export async function recipeForManifest(

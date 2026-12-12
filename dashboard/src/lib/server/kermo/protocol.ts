@@ -1,16 +1,16 @@
 /**
- * Types for Tetra's local session protocol (`2026-10-session-v1`), spoken over
- * `/run/tetra/tetra.sock`. See `docs/auth-protocol.md` in the tetra repo.
+ * Types for Kermo's local session protocol (`2026-10-session-v1`), spoken over
+ * `/run/kermo/kermo.sock`. See `docs/auth-protocol.md` in the kermo repo.
  *
- * The `launcher.*` operations are not in Tetra yet. They are the contract the
- * Services page is written against; the mock implements them until Tetra does.
+ * The `launcher.*` operations are not in Kermo yet. They are the contract the
+ * Services page is written against; the mock implements them until Kermo does.
  */
 
 import type { LauncherEntry, LauncherEntryInput, Permissions } from '#lib/permissions.js';
 
-export const TETRA_PROTOCOL_VERSION = '2026-10-session-v1';
+export const KERMO_PROTOCOL_VERSION = '2026-10-session-v1';
 
-export type TetraErrorCode =
+export type KermoErrorCode =
 	| 'bad_request'
 	| 'unknown_operation'
 	| 'unauthenticated'
@@ -30,23 +30,23 @@ export type TetraErrorCode =
 	/** Dashboard-side: the socket is unreachable or the request timed out. */
 	| 'unavailable';
 
-export class TetraError extends Error {
-	readonly code: TetraErrorCode;
+export class KermoError extends Error {
+	readonly code: KermoErrorCode;
 	readonly retryAfter: number | null;
 
-	constructor(code: TetraErrorCode, message: string, retryAfter?: number | null) {
+	constructor(code: KermoErrorCode, message: string, retryAfter?: number | null) {
 		super(message || code);
-		this.name = 'TetraError';
+		this.name = 'KermoError';
 		this.code = code;
 		this.retryAfter = retryAfter ?? null;
 	}
 }
 
-export function isTetraError(value: unknown, code?: TetraErrorCode): value is TetraError {
-	return value instanceof TetraError && (code === undefined || value.code === code);
+export function isKermoError(value: unknown, code?: KermoErrorCode): value is KermoError {
+	return value instanceof KermoError && (code === undefined || value.code === code);
 }
 
-export type TetraHello = {
+export type KermoHello = {
 	type: 'hello';
 	protocol_version: string;
 	client: 'dashboard' | 'oobe';
@@ -55,13 +55,13 @@ export type TetraHello = {
 	passkeys_available: boolean;
 };
 
-export type TetraUser = {
+export type KermoUser = {
 	uid: number;
 	username: string;
 	admin: boolean;
 };
 
-export type TetraSession = {
+export type KermoSession = {
 	id: string;
 	client: 'dashboard' | 'oobe';
 	kind: 'user' | 'setup';
@@ -77,8 +77,8 @@ export type TetraSession = {
 export type AuthenticatedResult = {
 	status: 'authenticated';
 	token: string;
-	session: TetraSession;
-	user: TetraUser;
+	session: KermoSession;
+	user: KermoUser;
 };
 
 export type SecondFactorMethod = 'totp' | 'recovery_code';
@@ -114,7 +114,7 @@ export type PasskeySummary = {
 };
 
 /** Every operation the dashboard uses, with its params and result. */
-export type TetraOps = {
+export type KermoOps = {
 	'auth.password': {
 		params: { username: string; password: string; remote_addr?: string };
 		result: AuthenticatedResult | SecondFactorRequiredResult;
@@ -137,7 +137,7 @@ export type TetraOps = {
 	};
 	'session.info': {
 		params: Record<string, never>;
-		result: { session: TetraSession; user: TetraUser | null; permissions: Permissions | null };
+		result: { session: KermoSession; user: KermoUser | null; permissions: Permissions | null };
 	};
 	'session.logout': { params: Record<string, never>; result: { revoked: number } };
 	'account.status': {
@@ -193,12 +193,12 @@ export type TetraOps = {
 	};
 };
 
-export type TetraOp = keyof TetraOps;
-export type TetraParams<O extends TetraOp> = TetraOps[O]['params'];
-export type TetraResult<O extends TetraOp> = TetraOps[O]['result'];
+export type KermoOp = keyof KermoOps;
+export type KermoParams<O extends KermoOp> = KermoOps[O]['params'];
+export type KermoResult<O extends KermoOp> = KermoOps[O]['result'];
 
 /** Operations that run without a session token. */
-export const UNAUTHENTICATED_OPS = new Set<TetraOp>([
+export const UNAUTHENTICATED_OPS = new Set<KermoOp>([
 	'auth.password',
 	'auth.second_factor',
 	'auth.passkey_begin',
@@ -206,10 +206,10 @@ export const UNAUTHENTICATED_OPS = new Set<TetraOp>([
 	'setup.status'
 ]);
 
-export interface TetraClient {
+export interface KermoClient {
 	/** The `hello` frame from the current connection. */
-	hello(): Promise<TetraHello>;
-	call<O extends TetraOp>(op: O, params: TetraParams<O>, token?: string): Promise<TetraResult<O>>;
+	hello(): Promise<KermoHello>;
+	call<O extends KermoOp>(op: O, params: KermoParams<O>, token?: string): Promise<KermoResult<O>>;
 	/** Release the connection, if there is one. */
 	close?(): Promise<void>;
 }

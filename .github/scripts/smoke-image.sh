@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Smoke-test a dashboard image:
 #  - it must not run as root;
-#  - without Tetra's socket, /health fails the Tetra check and nothing else,
+#  - without Kermo's socket, /health fails the Kermo check and nothing else,
 #    so the server starts, better-sqlite3 loads for this architecture and
 #    migrations apply;
-#  - with a stand-in Tetra (fake-tetra.mjs), /health is OK, and SIGTERM stops
+#  - with a stand-in Kermo (fake-kermo.mjs), /health is OK, and SIGTERM stops
 #    the container well within Podman's 10-second stop timeout even though
-#    Dashboard holds a connection to Tetra;
+#    Dashboard holds a connection to Kermo;
 #  - with ORIGIN set, the OIDC discovery document is served, which needs the
 #    state directory to be private (Dashboard keeps its auth secret there);
 #  - a blank ORIGIN (an unconfigured hostname) still starts.
@@ -28,23 +28,23 @@ case "${user%%:*}" in
 	;;
 esac
 
-tetra_dir=$(mktemp -d)
-chmod 755 "$tetra_dir"
-node "$scripts/fake-tetra.mjs" "$tetra_dir/tetra.sock" &
-tetra_pid=$!
+kermo_dir=$(mktemp -d)
+chmod 755 "$kermo_dir"
+node "$scripts/fake-kermo.mjs" "$kermo_dir/kermo.sock" &
+kermo_pid=$!
 cleanup() {
 	for name in "${names[@]}"; do podman rm -f "$name" >/dev/null 2>&1 || true; done
 	rm -f "${files[@]}"
-	kill "$tetra_pid" 2>/dev/null || true
-	rm -rf "$tetra_dir"
+	kill "$kermo_pid" 2>/dev/null || true
+	rm -rf "$kermo_dir"
 }
 trap cleanup EXIT
 for _ in $(seq 1 20); do
-	[ -S "$tetra_dir/tetra.sock" ] && break
+	[ -S "$kermo_dir/kermo.sock" ] && break
 	sleep 0.2
 done
-if [ ! -S "$tetra_dir/tetra.sock" ]; then
-	echo "::error::The stand-in Tetra did not start" >&2
+if [ ! -S "$kermo_dir/kermo.sock" ]; then
+	echo "::error::The stand-in Kermo did not start" >&2
 	exit 1
 fi
 
@@ -106,16 +106,16 @@ smoke() {
 # Like the Quadlet's mount of the host's state directory: private, and owned
 # by the user the container runs as (U).
 state=(--tmpfs '/var/lib/ultramarine-dashboard:rw,mode=0700,U')
-socket=(-v "$tetra_dir:/run/tetra:ro")
+socket=(-v "$kermo_dir:/run/kermo:ro")
 if [ "$(getenforce 2>/dev/null || true)" = Enforcing ]; then
 	# The stand-in's socket has the host's label; see dashboard/dev.
 	socket+=(--security-opt label=disable)
 fi
 origin=(-e ORIGIN=http://localhost:3972)
 
-smoke no-tetra 503 'tetra: failed' -
-smoke no-tetra-uid 503 'tetra: failed' - --user 300:300 "${state[@]}"
-smoke tetra 200 OK 200 "${socket[@]}" "${origin[@]}"
-smoke tetra-uid 200 OK 200 --user 300:300 "${state[@]}" "${socket[@]}" "${origin[@]}"
-# Until the hostname is set, Tetra's EnvironmentFile may carry `ORIGIN=`.
+smoke no-kermo 503 'kermo: failed' -
+smoke no-kermo-uid 503 'kermo: failed' - --user 300:300 "${state[@]}"
+smoke kermo 200 OK 200 "${socket[@]}" "${origin[@]}"
+smoke kermo-uid 200 OK 200 --user 300:300 "${state[@]}" "${socket[@]}" "${origin[@]}"
+# Until the hostname is set, Kermo's EnvironmentFile may carry `ORIGIN=`.
 smoke blank-origin 200 OK 503 "${socket[@]}" -e ORIGIN=

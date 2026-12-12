@@ -4,7 +4,7 @@ import type { FeatureFlags } from '#lib/feature-flags.js';
 /**
  * Fixture mode logs every visitor in as an administrator, so it only exists
  * in development. A production build with `ACCESSIBILITY_FIXTURES` set refuses
- * to start (see `resolveTetraMode`); this check is a second guard.
+ * to start (see `resolveKermoMode`); this check is a second guard.
  */
 export const accessibilityFixtureEnabled = dev && process.env['ACCESSIBILITY_FIXTURES'] === '1';
 
@@ -13,8 +13,8 @@ export const accessibilityFixtureFeatureFlags: FeatureFlags = {
 };
 
 /**
- * The fixtures log in through the Tetra mock as its first administrator
- * (see `getTetra`), so identity and permissions come from there.
+ * The fixtures log in through the Kermo mock as its first administrator
+ * (see `getKermo`), so identity and permissions come from there.
  */
 export const accessibilityFixtureHost = {
 	hostname: 'a11y-host-01',

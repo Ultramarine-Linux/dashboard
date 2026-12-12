@@ -173,7 +173,7 @@ WantedBy=default.target
 		files: [
 			{
 				filename: 'index.html',
-				contents: `<!doctype html>\n<title>${escapeHtml(siteTitle)}</title>\n<h1>${escapeHtml(siteTitle)}</h1>\n<p>This page is served from a Tetra-managed Quadlet companion file.</p>\n`
+				contents: `<!doctype html>\n<title>${escapeHtml(siteTitle)}</title>\n<h1>${escapeHtml(siteTitle)}</h1>\n<p>This page is served from a Kermo-managed Quadlet companion file.</p>\n`
 			},
 			{
 				filename: 'default.conf',
@@ -664,8 +664,8 @@ function quadletBaseDir(scope: ManagedHostQuadletScope) {
 
 function bundleDir(scope: ManagedHostQuadletScope, appId: string) {
 	return scope === 'system'
-		? `/var/lib/tetra/quadlets/${appId}`
-		: `/home/a11y/.local/share/tetra/quadlets/${appId}`;
+		? `/var/lib/kermo/quadlets/${appId}`
+		: `/home/a11y/.local/share/kermo/quadlets/${appId}`;
 }
 
 function normalizeAppId(value: string, fallback: string) {

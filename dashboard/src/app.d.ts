@@ -1,11 +1,11 @@
 /// <reference types="unplugin-icons/types/svelte" />
 import type { Permissions } from '#lib/permissions.js';
-import type { TetraSession } from '#lib/server/tetra/protocol.js';
+import type { KermoSession } from '#lib/server/kermo/protocol.js';
 
 declare global {
 	namespace App {
 		interface Locals {
-			/** The system account behind the Tetra session. `id` is the UID as a string. */
+			/** The system account behind the Kermo session. `id` is the UID as a string. */
 			user?: {
 				id: string;
 				uid: number;
@@ -13,9 +13,9 @@ declare global {
 				name: string;
 				admin: boolean;
 			};
-			session?: TetraSession;
-			/** Tetra's session token, sent with every call. Never sent to the browser. */
-			tetraToken?: string;
+			session?: KermoSession;
+			/** Kermo's session token, sent with every call. Never sent to the browser. */
+			kermoToken?: string;
 			permissions?: Permissions;
 			/** The negotiated UI locale, from the `locale` cookie or `Accept-Language`. */
 			locale: string;

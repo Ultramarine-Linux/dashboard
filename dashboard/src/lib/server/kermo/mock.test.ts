@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { MockTetra, totpCode } from './mock';
-import { TetraError, type AuthenticatedResult } from './protocol';
+import { MockKermo, totpCode } from './mock';
+import { KermoError, type AuthenticatedResult } from './protocol';
 import type { LauncherEntryInput, LauncherVisibility } from '#lib/permissions.js';
 
 const NOW = 1_800_000_000;
 const SECRET = 'JBSWY3DPEHPK3PXP';
 
-function tetra(options: ConstructorParameters<typeof MockTetra>[0] = {}) {
+function kermo(options: ConstructorParameters<typeof MockKermo>[0] = {}) {
 	let now = NOW;
-	const mock = new MockTetra({ now: () => now, ...options });
+	const mock = new MockKermo({ now: () => now, ...options });
 	return { mock, advance: (seconds: number) => (now += seconds) };
 }
 
@@ -16,7 +16,7 @@ async function rejection(promise: Promise<unknown>) {
 	try {
 		await promise;
 	} catch (error) {
-		return error as TetraError;
+		return error as KermoError;
 	}
 	throw new Error('expected a rejection');
 }
@@ -31,9 +31,9 @@ describe('totpCode', () => {
 	});
 });
 
-describe('MockTetra password login', () => {
+describe('MockKermo password login', () => {
 	it('issues a token for a password-only account', async () => {
-		const { mock } = tetra();
+		const { mock } = kermo();
 		const result = await mock.call('auth.password', { username: 'admin', password: 'admin' });
 		expect(result.status).toBe('authenticated');
 		const { token } = result as AuthenticatedResult;
@@ -45,7 +45,7 @@ describe('MockTetra password login', () => {
 	});
 
 	it('rejects a wrong password without saying why', async () => {
-		const { mock } = tetra();
+		const { mock } = kermo();
 		const error = await rejection(
 			mock.call('auth.password', { username: 'admin', password: 'nope' })
 		);
@@ -57,7 +57,7 @@ describe('MockTetra password login', () => {
 	});
 
 	it('asks for a second factor, then accepts a TOTP code once', async () => {
-		const { mock } = tetra();
+		const { mock } = kermo();
 		const first = await mock.call('auth.password', { username: 'user', password: 'user' });
 		expect(first).toMatchObject({
 			status: 'second_factor_required',
@@ -78,7 +78,7 @@ describe('MockTetra password login', () => {
 	});
 
 	it('accepts a recovery code only once', async () => {
-		const { mock } = tetra();
+		const { mock } = kermo();
 		const login = async () =>
 			(
 				(await mock.call('auth.password', { username: 'user', password: 'user' })) as {
@@ -97,7 +97,7 @@ describe('MockTetra password login', () => {
 	});
 
 	it('forgets a pending login after 5 wrong codes', async () => {
-		const { mock } = tetra();
+		const { mock } = kermo();
 		const { pending } = (await mock.call('auth.password', {
 			username: 'user',
 			password: 'user'
@@ -111,7 +111,7 @@ describe('MockTetra password login', () => {
 	});
 
 	it('expires idle sessions and ends them on logout', async () => {
-		const { mock, advance } = tetra();
+		const { mock, advance } = kermo();
 		const { token } = (await mock.call('auth.password', {
 			username: 'admin',
 			password: 'admin'
@@ -132,9 +132,9 @@ describe('MockTetra password login', () => {
 	});
 });
 
-describe('MockTetra TOTP enrollment', () => {
+describe('MockKermo TOTP enrollment', () => {
 	it('returns 10 recovery codes once the first code is confirmed', async () => {
-		const { mock } = tetra();
+		const { mock } = kermo();
 		const { token } = (await mock.call('auth.password', {
 			username: 'admin',
 			password: 'admin'
@@ -156,9 +156,9 @@ describe('MockTetra TOTP enrollment', () => {
 	});
 });
 
-describe('MockTetra passkeys', () => {
+describe('MockKermo passkeys', () => {
 	it('registers a passkey and logs in with it', async () => {
-		const { mock } = tetra();
+		const { mock } = kermo();
 		const { token } = (await mock.call('auth.password', {
 			username: 'admin',
 			password: 'admin'
@@ -187,7 +187,7 @@ describe('MockTetra passkeys', () => {
 	});
 
 	it('refuses passkeys in IP mode', async () => {
-		const { mock } = tetra({ access: { mode: 'ip', hostname: '192.0.2.10' } });
+		const { mock } = kermo({ access: { mode: 'ip', hostname: '192.0.2.10' } });
 		expect((await mock.hello()).passkeys_available).toBe(false);
 		expect((await rejection(mock.call('auth.passkey_begin', {}))).code).toBe(
 			'passkeys_unavailable'
@@ -195,9 +195,9 @@ describe('MockTetra passkeys', () => {
 	});
 });
 
-describe('MockTetra launcher', () => {
+describe('MockKermo launcher', () => {
 	it('shows each user only the entries shared with them', async () => {
-		const { mock } = tetra();
+		const { mock } = kermo();
 		const admin = (await mock.call('auth.password', {
 			username: 'admin',
 			password: 'admin'
@@ -254,7 +254,7 @@ describe('MockTetra launcher', () => {
 	});
 
 	it('tells administrators where an entry came from and keeps it on replace', async () => {
-		const { mock } = tetra({
+		const { mock } = kermo({
 			launcher: [
 				{
 					id: 'catalog-app',

@@ -5,7 +5,7 @@
  * fetched and cached by the server (`#lib/server/recipes`). Pages get
  * recipes already translated into the request's locale from a `load`
  * function, without the recipe YAML or templates: those only travel from the
- * server to Tetra, in `apps.create`.
+ * server to Kermo, in `apps.create`.
  *
  * Recipe text (names, descriptions, parameter labels, placeholders, choice
  * labels and category names) is translated in the recipe catalogs, not in
@@ -44,7 +44,7 @@ export type RecipeDefinition = {
 };
 
 /**
- * What Tetra is told about where a recipe came from. `official` and
+ * What Kermo is told about where a recipe came from. `official` and
  * `community` are only ever claimed for the Fyra Labs catalog; everything
  * from a catalog an administrator added is `custom`.
  */
@@ -143,7 +143,7 @@ function parseParameter(value: unknown): AppRecipeParameter {
 
 /**
  * Parse recipe YAML. With `templates`, every template a resource references
- * must be in it, since Tetra renders from exactly that map.
+ * must be in it, since Kermo renders from exactly that map.
  */
 export function parseRecipe(
 	recipeYaml: string,

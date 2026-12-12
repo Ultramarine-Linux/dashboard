@@ -1,15 +1,15 @@
-// A stand-in for Tetra's socket for the image smoke test: a WebSocket server
+// A stand-in for Kermo's socket for the image smoke test: a WebSocket server
 // on a Unix socket that sends `hello` and answers every request with an empty
-// result. Like Tetra, it answers the closing handshake. It only parses what
+// result. Like Kermo, it answers the closing handshake. It only parses what
 // the dashboard sends it here: unfragmented frames under 64 KiB.
 //
-//   node fake-tetra.mjs /path/to/tetra.sock
+//   node fake-kermo.mjs /path/to/kermo.sock
 import { createHash } from 'node:crypto';
 import { chmodSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 
 const path = process.argv[2];
-if (!path) throw new Error('usage: fake-tetra.mjs <socket path>');
+if (!path) throw new Error('usage: fake-kermo.mjs <socket path>');
 
 function frame(opcode, text = '') {
 	const payload = Buffer.from(text);
@@ -80,5 +80,5 @@ createServer((socket) => {
 	});
 }).listen(path, () => {
 	chmodSync(path, 0o777);
-	console.log(`fake Tetra on ${path}`);
+	console.log(`fake Kermo on ${path}`);
 });
