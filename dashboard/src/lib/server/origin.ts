@@ -1,5 +1,5 @@
 /**
- * `ORIGIN` is the dashboard's public origin. On a server Tetra writes it from
+ * `ORIGIN` is the dashboard's public origin. On a server Kermo writes it from
  * the access configuration (`access.set`: hostname and port), so it is unset
  * until the server's hostname is configured. Pages don't need it: adapter-node
  * then derives the origin from the request (the Host header, and Caddy's

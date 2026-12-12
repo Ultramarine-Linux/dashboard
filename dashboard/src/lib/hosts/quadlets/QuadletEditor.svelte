@@ -42,7 +42,7 @@
 		untrack(
 			() =>
 				detail?.contents ??
-				'[Unit]\nDescription=Demo web site\n\n[Container]\nImage=docker.io/library/nginx:alpine\nContainerName=demo-web\nPublishPort=8080:80\nVolume=/var/lib/tetra/quadlets/demo-web:/usr/share/nginx/html:ro\n\n[Service]\nRestart=always\n\n[Install]\nWantedBy=default.target\n'
+				'[Unit]\nDescription=Demo web site\n\n[Container]\nImage=docker.io/library/nginx:alpine\nContainerName=demo-web\nPublishPort=8080:80\nVolume=/var/lib/kermo/quadlets/demo-web:/usr/share/nginx/html:ro\n\n[Service]\nRestart=always\n\n[Install]\nWantedBy=default.target\n'
 		)
 	);
 	let files = $state<EditorFile[]>(
@@ -223,7 +223,7 @@
 			<div>
 				<h2 class="text-sm font-semibold text-foreground">{t('quadlets.companionFiles')}</h2>
 				<p class="mt-1 text-xs text-muted-foreground">
-					{t('quadlets.editor.companionHint', { path: '/var/lib/tetra/quadlets/demo-web' })}
+					{t('quadlets.editor.companionHint', { path: '/var/lib/kermo/quadlets/demo-web' })}
 				</p>
 			</div>
 			<Button variant="outline" size="sm" class="gap-2" onclick={addFile}>

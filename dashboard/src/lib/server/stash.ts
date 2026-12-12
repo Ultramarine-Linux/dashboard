@@ -3,9 +3,9 @@ import type { Cookies } from '@sveltejs/kit';
 import { dev } from '$app/env';
 
 /**
- * Short-lived server-side state for multi-step logins (Tetra's `pending`
+ * Short-lived server-side state for multi-step logins (Kermo's `pending`
  * login and passkey `ceremony` ids). The browser only gets a random cookie
- * that points at the entry, so Tetra's ids never reach browser JavaScript.
+ * that points at the entry, so Kermo's ids never reach browser JavaScript.
  */
 export class Stash<T> {
 	readonly #cookie: string;

@@ -1,8 +1,8 @@
 /**
- * Browser-side WebAuthn helpers. Tetra sends ceremony options as JSON with
+ * Browser-side WebAuthn helpers. Kermo sends ceremony options as JSON with
  * binary fields (challenge, user id, credential ids) encoded as base64url and
  * expects the browser's credential back in the same encoding. The dashboard
- * only relays this JSON; Tetra creates and checks every challenge.
+ * only relays this JSON; Kermo creates and checks every challenge.
  */
 
 import { t } from '#lib/i18n/index.js';
@@ -40,7 +40,7 @@ function decodeCredentialList(value: unknown): PublicKeyCredentialDescriptor[] |
 	});
 }
 
-/** Options for `navigator.credentials.get()` from Tetra's `auth.passkey_begin`. */
+/** Options for `navigator.credentials.get()` from Kermo's `auth.passkey_begin`. */
 export function requestOptionsFromJson(options: OptionsJson): CredentialRequestOptions {
 	const publicKey = options.publicKey;
 	return {

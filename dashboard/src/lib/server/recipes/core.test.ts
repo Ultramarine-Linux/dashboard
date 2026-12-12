@@ -93,9 +93,9 @@ afterEach(() => {
 });
 
 describe('bundle digests', () => {
-	it('matches the tetra test vector', () => {
+	it('matches the kermo test vector', () => {
 		expect(bundleSha256('', {})).toBe(
-			'daa263c4011e48aef28bad521f6a2cf5120dcd148fd57de9a5ebff1af83d4e50'
+			'292c3d83d55fefcaca43a25ef6894b0cf4ede23e84f1f23aeaf1cc34a31be627'
 		);
 	});
 

@@ -3,21 +3,21 @@ import type { Actions, PageServerLoad } from './$types';
 import { remoteAddress, safeRedirectTarget, setSessionCookie } from '#lib/server/session.js';
 import { Stash } from '#lib/server/stash.js';
 import {
-	getTetra,
-	isTetraError,
+	getKermo,
+	isKermoError,
 	type AuthenticatedResult,
 	type SecondFactorMethod
-} from '#lib/server/tetra/index.js';
+} from '#lib/server/kermo/index.js';
 import { serverT } from '#lib/server/i18n.js';
 
 type PendingLogin = { pending: string; username: string; methods: SecondFactorMethod[] };
 
-// Tetra's pending logins and passkey ceremonies both last 5 minutes.
+// Kermo's pending logins and passkey ceremonies both last 5 minutes.
 const pendingLogins = new Stash<PendingLogin>('um_login_pending', 300);
 const passkeyLogins = new Stash<string>('um_passkey_login', 300);
 
 function loginFailure(cause: unknown, fields: Record<string, unknown> = {}) {
-	if (isTetraError(cause)) {
+	if (isKermoError(cause)) {
 		switch (cause.code) {
 			case 'invalid_credentials':
 				return fail(400, { ...fields, error: serverT('errors.login.invalid') });
@@ -34,7 +34,7 @@ function loginFailure(cause: unknown, fields: Record<string, unknown> = {}) {
 			case 'passkeys_unavailable':
 				return fail(400, { ...fields, error: serverT('errors.login.passkeysUnavailable') });
 			case 'unavailable':
-				return fail(503, { ...fields, error: serverT('errors.tetraUnreachable') });
+				return fail(503, { ...fields, error: serverT('errors.kermoUnreachable') });
 		}
 	}
 	console.error('[login]', cause);
@@ -50,15 +50,15 @@ function finish(event: RequestEvent, result: AuthenticatedResult, form: FormData
 export const load: PageServerLoad = async ({ url, cookies }) => {
 	let setupRequired = false;
 	let passkeysAvailable = false;
-	let tetraReachable = true;
+	let kermoReachable = true;
 	try {
 		// Asked on every load: `access.set` can turn passkeys on or off.
-		const status = await getTetra().call('setup.status', {});
+		const status = await getKermo().call('setup.status', {});
 		setupRequired = status.setup_required;
 		passkeysAvailable = status.passkeys_available;
 	} catch (cause) {
-		if (!isTetraError(cause, 'unavailable')) throw cause;
-		tetraReachable = false;
+		if (!isKermoError(cause, 'unavailable')) throw cause;
+		kermoReachable = false;
 	}
 
 	const pending = pendingLogins.peek(cookies);
@@ -66,7 +66,7 @@ export const load: PageServerLoad = async ({ url, cookies }) => {
 		redirectTo: safeRedirectTarget(url.searchParams.get('redirectTo')),
 		setupRequired,
 		passkeysAvailable,
-		tetraReachable,
+		kermoReachable,
 		secondFactor: pending ? { username: pending.username, methods: pending.methods } : null
 	};
 };
@@ -82,7 +82,7 @@ export const actions: Actions = {
 
 		let result;
 		try {
-			result = await getTetra().call('auth.password', {
+			result = await getKermo().call('auth.password', {
 				username,
 				password,
 				remote_addr: remoteAddress(event)
@@ -115,14 +115,14 @@ export const actions: Actions = {
 
 		let result;
 		try {
-			result = await getTetra().call('auth.second_factor', {
+			result = await getKermo().call('auth.second_factor', {
 				pending: pending.pending,
 				...(method === 'recovery_code'
 					? { recovery_code: value }
 					: { code: value.replace(/\s/g, '') })
 			});
 		} catch (cause) {
-			// After 5 wrong codes or 5 minutes Tetra forgets the pending login;
+			// After 5 wrong codes or 5 minutes Kermo forgets the pending login;
 			// the next attempt starts over at the password step.
 			return loginFailure(cause, { method });
 		}
@@ -137,7 +137,7 @@ export const actions: Actions = {
 
 	passkeyBegin: async (event) => {
 		try {
-			const begin = await getTetra().call('auth.passkey_begin', {});
+			const begin = await getKermo().call('auth.passkey_begin', {});
 			passkeyLogins.put(event.cookies, begin.ceremony);
 			return { options: begin.options };
 		} catch (cause) {
@@ -159,7 +159,7 @@ export const actions: Actions = {
 
 		let result;
 		try {
-			result = await getTetra().call('auth.passkey_finish', {
+			result = await getKermo().call('auth.passkey_finish', {
 				ceremony,
 				credential,
 				remote_addr: remoteAddress(event)

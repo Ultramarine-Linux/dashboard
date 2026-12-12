@@ -17,7 +17,7 @@ build also seeds the recipe catalog (see [recipe catalogs](recipes.md#the-seed))
 The Quadlet in `ultramarine-server-dashboard`
 ([Ultramarine-Linux/packages](https://github.com/Ultramarine-Linux/packages))
 runs it as the host's `ultramarine-dashboard` account, publishes the port on
-`127.0.0.1:3972` only (Caddy is the ingress), and mounts `/run/tetra` and
+`127.0.0.1:3972` only (Caddy is the ingress), and mounts `/run/kermo` and
 `/var/lib/ultramarine-dashboard`.
 
 ## Runtime
@@ -29,7 +29,7 @@ The image sets `HOST=0.0.0.0`, `PORT=3972`, `PROTOCOL_HEADER=x-forwarded-proto`,
 that adapter-node would refuse.
 
 On SIGTERM, Dashboard waits up to `SHUTDOWN_TIMEOUT` seconds for requests in
-flight, then closes its Tetra connection and exits, within Podman's 10-second
+flight, then closes its Kermo connection and exits, within Podman's 10-second
 stop timeout.
 
 ## Publishing

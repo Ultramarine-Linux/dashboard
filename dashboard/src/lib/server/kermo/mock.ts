@@ -1,23 +1,23 @@
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { LauncherEntry, LauncherEntryInput, Permissions } from '#lib/permissions.js';
 import {
-	TETRA_PROTOCOL_VERSION,
-	TetraError,
+	KERMO_PROTOCOL_VERSION,
+	KermoError,
 	UNAUTHENTICATED_OPS,
 	type AccessConfig,
 	type AuthenticatedResult,
 	type PasskeyCeremony,
-	type TetraClient,
-	type TetraHello,
-	type TetraOp,
-	type TetraOps,
-	type TetraParams,
-	type TetraResult,
-	type TetraSession
+	type KermoClient,
+	type KermoHello,
+	type KermoOp,
+	type KermoOps,
+	type KermoParams,
+	type KermoResult,
+	type KermoSession
 } from './protocol';
 
 /**
- * An in-memory stand-in for Tetra's session protocol, for development and
+ * An in-memory stand-in for Kermo's session protocol, for development and
  * tests until the auth API is merged. It follows the documented behaviour
  * (pending logins, single-use codes, token lifetimes, permissions) but does
  * not verify passkey signatures: any credential whose id was registered is
@@ -50,13 +50,13 @@ export type MockUser = {
 	passkeys: MockPasskey[];
 };
 
-type StoredSession = TetraSession & { token: string };
+type StoredSession = KermoSession & { token: string };
 
 type Ceremony =
 	| { kind: 'login'; uid: number | null; expiresAt: number }
 	| { kind: 'register'; uid: number; name: string; expiresAt: number };
 
-export type MockTetraOptions = {
+export type MockKermoOptions = {
 	users?: MockUser[];
 	access?: AccessConfig | null;
 	launcher?: LauncherEntry[];
@@ -156,7 +156,7 @@ export function defaultMockUsers(): MockUser[] {
 	];
 }
 
-export class MockTetra implements TetraClient {
+export class MockKermo implements KermoClient {
 	readonly users: MockUser[];
 	access: AccessConfig | null;
 	readonly launcher: LauncherEntry[];
@@ -166,7 +166,7 @@ export class MockTetra implements TetraClient {
 	readonly #enrollments = new Map<string, { uid: number; secret: string; expiresAt: number }>();
 	readonly #ceremonies = new Map<string, Ceremony>();
 
-	constructor(options: MockTetraOptions = {}) {
+	constructor(options: MockKermoOptions = {}) {
 		this.users = options.users ?? defaultMockUsers();
 		this.access =
 			options.access === undefined ? { mode: 'domain', hostname: 'localhost' } : options.access;
@@ -182,10 +182,10 @@ export class MockTetra implements TetraClient {
 		return this.access?.mode === 'domain';
 	}
 
-	async hello(): Promise<TetraHello> {
+	async hello(): Promise<KermoHello> {
 		return {
 			type: 'hello',
-			protocol_version: TETRA_PROTOCOL_VERSION,
+			protocol_version: KERMO_PROTOCOL_VERSION,
 			client: 'dashboard',
 			host_fingerprint: 'mock',
 			setup_required: false,
@@ -193,15 +193,15 @@ export class MockTetra implements TetraClient {
 		};
 	}
 
-	async call<O extends TetraOp>(
+	async call<O extends KermoOp>(
 		op: O,
-		params: TetraParams<O>,
+		params: KermoParams<O>,
 		token?: string
-	): Promise<TetraResult<O>> {
-		return this.#route(op, params ?? {}, token) as Promise<TetraResult<O>>;
+	): Promise<KermoResult<O>> {
+		return this.#route(op, params ?? {}, token) as Promise<KermoResult<O>>;
 	}
 
-	async #route(op: TetraOp, params: any, token?: string): Promise<unknown> {
+	async #route(op: KermoOp, params: any, token?: string): Promise<unknown> {
 		if (UNAUTHENTICATED_OPS.has(op)) {
 			switch (op) {
 				case 'auth.password':
@@ -256,7 +256,7 @@ export class MockTetra implements TetraClient {
 				return { passkeys: user.passkeys.map((passkey) => ({ ...passkey })) };
 			case 'account.passkey_remove': {
 				const index = user.passkeys.findIndex((passkey) => passkey.id === params.id);
-				if (index < 0) throw new TetraError('not_found', 'no such passkey');
+				if (index < 0) throw new KermoError('not_found', 'no such passkey');
 				user.passkeys.splice(index, 1);
 				return { removed: params.id };
 			}
@@ -266,31 +266,31 @@ export class MockTetra implements TetraClient {
 				return { entries: this.#launcherFor(user) };
 			case 'launcher.get': {
 				const entry = this.#launcherFor(user).find((item) => item.id === params.id);
-				if (!entry) throw new TetraError('not_found', 'no such entry');
+				if (!entry) throw new KermoError('not_found', 'no such entry');
 				return { entry };
 			}
 			case 'launcher.set':
 				return this.#launcherSet(user, params);
 			case 'launcher.remove': {
-				if (!user.admin) throw new TetraError('forbidden', 'administrator required');
+				if (!user.admin) throw new KermoError('forbidden', 'administrator required');
 				const index = this.launcher.findIndex((entry) => entry.id === params.id);
-				if (index < 0) throw new TetraError('not_found', 'no such entry');
+				if (index < 0) throw new KermoError('not_found', 'no such entry');
 				this.launcher.splice(index, 1);
 				return { removed: params.id };
 			}
 			case 'module.dispatch':
 				return this.#dispatch(user, params);
 			default:
-				throw new TetraError('unknown_operation', `unknown operation \`${op}\``);
+				throw new KermoError('unknown_operation', `unknown operation \`${op}\``);
 		}
 	}
 
 	// --- Login -----------------------------------------------------------
 
-	#password(params: TetraOps['auth.password']['params']) {
+	#password(params: KermoOps['auth.password']['params']) {
 		const user = this.users.find((candidate) => candidate.username === params.username);
 		if (!user || !sameString(user.password, params.password ?? '')) {
-			throw new TetraError('invalid_credentials', 'invalid credentials');
+			throw new KermoError('invalid_credentials', 'invalid credentials');
 		}
 		if (user.totpSecret) {
 			const pending = randomId();
@@ -306,22 +306,22 @@ export class MockTetra implements TetraClient {
 		return this.#issue(user, 'password');
 	}
 
-	#secondFactor(params: TetraOps['auth.second_factor']['params']) {
+	#secondFactor(params: KermoOps['auth.second_factor']['params']) {
 		const pending = this.#pending.get(params.pending);
 		if (!pending || pending.expiresAt <= this.#now() || pending.attempts >= PENDING_ATTEMPTS) {
 			this.#pending.delete(params.pending);
-			throw new TetraError('invalid_credentials', 'invalid credentials');
+			throw new KermoError('invalid_credentials', 'invalid credentials');
 		}
 		const user = this.#user(pending.uid);
 		if (!this.#checkCode(user, params)) {
 			pending.attempts += 1;
-			throw new TetraError('invalid_credentials', 'invalid credentials');
+			throw new KermoError('invalid_credentials', 'invalid credentials');
 		}
 		this.#pending.delete(params.pending);
 		return this.#issue(user, 'password');
 	}
 
-	#passkeyBegin(params: TetraOps['auth.passkey_begin']['params']): PasskeyCeremony {
+	#passkeyBegin(params: KermoOps['auth.passkey_begin']['params']): PasskeyCeremony {
 		this.#requirePasskeys();
 		const user = params.username
 			? this.users.find((candidate) => candidate.username === params.username)
@@ -349,7 +349,7 @@ export class MockTetra implements TetraClient {
 		};
 	}
 
-	#passkeyFinish(params: TetraOps['auth.passkey_finish']['params']) {
+	#passkeyFinish(params: KermoOps['auth.passkey_finish']['params']) {
 		this.#requirePasskeys();
 		const ceremony = this.#takeCeremony(params.ceremony, 'login');
 		const credentialId = (params.credential as { id?: unknown } | null)?.id;
@@ -357,7 +357,7 @@ export class MockTetra implements TetraClient {
 			user.passkeys.some((passkey) => passkey.id === credentialId)
 		);
 		if (!owner || (ceremony.uid !== null && ceremony.uid !== owner.uid)) {
-			throw new TetraError('invalid_credentials', 'invalid credentials');
+			throw new KermoError('invalid_credentials', 'invalid credentials');
 		}
 		owner.passkeys.find((passkey) => passkey.id === credentialId)!.last_used_at = this.#now();
 		return this.#issue(owner, 'passkey');
@@ -383,7 +383,7 @@ export class MockTetra implements TetraClient {
 		return {
 			status: 'authenticated',
 			token: issued,
-			session: publicSession as TetraSession,
+			session: publicSession as KermoSession,
 			user: { uid: user.uid, username: user.username, admin: user.admin }
 		};
 	}
@@ -393,7 +393,7 @@ export class MockTetra implements TetraClient {
 		const now = this.#now();
 		if (!session || session.expires_at <= now || session.last_seen + SESSION_IDLE <= now) {
 			if (token) this.#sessions.delete(token);
-			throw new TetraError('unauthenticated', 'log in again');
+			throw new KermoError('unauthenticated', 'log in again');
 		}
 		session.last_seen = now;
 		return { session, user: this.#user(session.uid!) };
@@ -401,7 +401,7 @@ export class MockTetra implements TetraClient {
 
 	#user(uid: number) {
 		const user = this.users.find((candidate) => candidate.uid === uid);
-		if (!user) throw new TetraError('unauthenticated', 'log in again');
+		if (!user) throw new KermoError('unauthenticated', 'log in again');
 		return user;
 	}
 
@@ -433,15 +433,15 @@ export class MockTetra implements TetraClient {
 	}
 
 	#requireCode(user: MockUser, params: { code?: string; recovery_code?: string }) {
-		if (!user.totpSecret) throw new TetraError('not_found', 'TOTP is not enrolled');
+		if (!user.totpSecret) throw new KermoError('not_found', 'TOTP is not enrolled');
 		if (!this.#checkCode(user, params)) {
-			throw new TetraError('invalid_credentials', 'invalid credentials');
+			throw new KermoError('invalid_credentials', 'invalid credentials');
 		}
 	}
 
 	#totpBegin(user: MockUser) {
 		if (user.totpSecret) {
-			throw new TetraError('conflict', 'TOTP is already enrolled; disable it first');
+			throw new KermoError('conflict', 'TOTP is already enrolled; disable it first');
 		}
 		const secret = base32Encode(randomBytes(20));
 		const enrollment = randomId();
@@ -456,14 +456,14 @@ export class MockTetra implements TetraClient {
 		};
 	}
 
-	#totpConfirm(user: MockUser, params: TetraOps['account.totp_confirm']['params']) {
+	#totpConfirm(user: MockUser, params: KermoOps['account.totp_confirm']['params']) {
 		const enrollment = this.#enrollments.get(params.enrollment);
 		if (!enrollment || enrollment.uid !== user.uid || enrollment.expiresAt <= this.#now()) {
-			throw new TetraError('not_found', 'no such enrollment');
+			throw new KermoError('not_found', 'no such enrollment');
 		}
 		const candidate: MockUser = { ...user, totpSecret: enrollment.secret };
 		if (!this.#checkCode(candidate, { code: params.code })) {
-			throw new TetraError('invalid_credentials', 'invalid credentials');
+			throw new KermoError('invalid_credentials', 'invalid credentials');
 		}
 		this.#enrollments.delete(params.enrollment);
 		user.totpSecret = enrollment.secret;
@@ -476,7 +476,7 @@ export class MockTetra implements TetraClient {
 
 	#requirePasskeys() {
 		if (!this.passkeysAvailable) {
-			throw new TetraError('passkeys_unavailable', 'passkeys need a domain name');
+			throw new KermoError('passkeys_unavailable', 'passkeys need a domain name');
 		}
 	}
 
@@ -518,14 +518,14 @@ export class MockTetra implements TetraClient {
 		};
 	}
 
-	#registerFinish(user: MockUser, params: TetraOps['account.passkey_register_finish']['params']) {
+	#registerFinish(user: MockUser, params: KermoOps['account.passkey_register_finish']['params']) {
 		this.#requirePasskeys();
 		const ceremony = this.#takeCeremony(params.ceremony, 'register');
-		if (ceremony.uid !== user.uid) throw new TetraError('not_found', 'no such ceremony');
+		if (ceremony.uid !== user.uid) throw new KermoError('not_found', 'no such ceremony');
 		const id = (params.credential as { id?: unknown } | null)?.id;
-		if (typeof id !== 'string' || !id) throw new TetraError('bad_request', 'invalid credential');
+		if (typeof id !== 'string' || !id) throw new KermoError('bad_request', 'invalid credential');
 		if (this.users.some((candidate) => candidate.passkeys.some((passkey) => passkey.id === id))) {
-			throw new TetraError('conflict', 'passkey already registered');
+			throw new KermoError('conflict', 'passkey already registered');
 		}
 		const passkey: MockPasskey = {
 			id,
@@ -541,7 +541,7 @@ export class MockTetra implements TetraClient {
 		const ceremony = this.#ceremonies.get(id);
 		this.#ceremonies.delete(id);
 		if (!ceremony || ceremony.kind !== kind || ceremony.expiresAt <= this.#now()) {
-			throw new TetraError('invalid_credentials', 'invalid credentials');
+			throw new KermoError('invalid_credentials', 'invalid credentials');
 		}
 		return ceremony as Extract<Ceremony, { kind: K }>;
 	}
@@ -560,12 +560,12 @@ export class MockTetra implements TetraClient {
 			.map(({ id, name, icon, url }) => ({ id, name, icon, url }));
 	}
 
-	#launcherSet(user: MockUser, params: TetraOps['launcher.set']['params']) {
-		if (!user.admin) throw new TetraError('forbidden', 'administrator required');
+	#launcherSet(user: MockUser, params: KermoOps['launcher.set']['params']) {
+		if (!user.admin) throw new KermoError('forbidden', 'administrator required');
 		const index = params.id ? this.launcher.findIndex((entry) => entry.id === params.id) : -1;
-		if (params.id && index < 0) throw new TetraError('not_found', 'no such entry');
+		if (params.id && index < 0) throw new KermoError('not_found', 'no such entry');
 		const entry = validateLauncherEntry(params.entry);
-		// Like Tetra, replacing an entry keeps where it came from.
+		// Like Kermo, replacing an entry keeps where it came from.
 		const source = index >= 0 ? (this.launcher[index].source ?? 'manual') : 'manual';
 		const stored: LauncherEntry = { id: params.id ?? randomId(9), ...entry, source };
 		if (index >= 0) this.launcher[index] = stored;
@@ -575,31 +575,31 @@ export class MockTetra implements TetraClient {
 
 	// --- Module actions ------------------------------------------------------
 
-	#dispatch(user: MockUser, params: TetraOps['module.dispatch']['params']) {
+	#dispatch(user: MockUser, params: KermoOps['module.dispatch']['params']) {
 		const open =
 			params.action === 'capabilities' ||
 			params.action === 'plan' ||
 			(params.module === 'settings' && params.action === 'get_system');
-		if (!user.admin && !open) throw new TetraError('forbidden', 'not allowed');
+		if (!user.admin && !open) throw new KermoError('forbidden', 'not allowed');
 		if (params.module === 'agent' && params.action === 'capabilities') return { modules: [] };
 		if (params.module === 'settings' && params.action === 'get_system') {
 			return { hostname: 'mock-server', pretty_name: 'Ultramarine Server (mock)', arch: 'x86_64' };
 		}
-		throw new TetraError('action_failed', 'module actions are not available in the Tetra mock');
+		throw new KermoError('action_failed', 'module actions are not available in the Kermo mock');
 	}
 }
 
 function validateLauncherEntry(entry: LauncherEntryInput): Omit<LauncherEntry, 'id' | 'source'> {
 	const name = entry.name?.trim();
-	if (!name) throw new TetraError('bad_request', 'name is required');
+	if (!name) throw new KermoError('bad_request', 'name is required');
 	let url: URL;
 	try {
 		url = new URL(entry.url);
 	} catch {
-		throw new TetraError('bad_request', 'url must be an absolute URL');
+		throw new KermoError('bad_request', 'url must be an absolute URL');
 	}
 	if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-		throw new TetraError('bad_request', 'url must use http or https');
+		throw new KermoError('bad_request', 'url must use http or https');
 	}
 	return {
 		name,

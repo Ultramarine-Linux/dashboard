@@ -8,8 +8,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { migrateWithoutForeignKeys, openSqlite } from './db/index';
 import { MIGRATIONS_TABLE } from './db/snapshots';
 import { checkHealth, migrationsApplied, singleFlight } from './health';
-import { MockTetra } from './tetra/mock';
-import { TetraError } from './tetra/protocol';
+import { MockKermo } from './kermo/mock';
+import { KermoError } from './kermo/protocol';
 
 const MIGRATIONS = resolve('drizzle');
 
@@ -73,13 +73,13 @@ describe('migrationsApplied', () => {
 });
 
 describe('checkHealth', () => {
-	it('passes when the database is migrated and Tetra answers', async () => {
+	it('passes when the database is migrated and Kermo answers', async () => {
 		const connection = migrateTo(open());
-		const tetra = new MockTetra();
+		const kermo = new MockKermo();
 		const report = await checkHealth({
 			openDatabase: async () => connection,
 			migrationsFolder: MIGRATIONS,
-			pingTetra: () => tetra.call('setup.status', {}),
+			pingKermo: () => kermo.call('setup.status', {}),
 			log: silent
 		});
 		expect(report).toEqual({ ok: true, failed: [] });
@@ -91,7 +91,7 @@ describe('checkHealth', () => {
 				throw new Error('SQLITE_CANTOPEN');
 			},
 			migrationsFolder: MIGRATIONS,
-			pingTetra: async () => ({}),
+			pingKermo: async () => ({}),
 			log: silent
 		});
 		expect(report).toEqual({ ok: false, failed: ['database', 'migrations'] });
@@ -104,7 +104,7 @@ describe('checkHealth', () => {
 		const report = await checkHealth({
 			openDatabase: async () => connection,
 			migrationsFolder: MIGRATIONS,
-			pingTetra: async () => ({}),
+			pingKermo: async () => ({}),
 			log: silent
 		});
 		expect(report.failed).toContain('database');
@@ -115,61 +115,61 @@ describe('checkHealth', () => {
 		const report = await checkHealth({
 			openDatabase: async () => connection,
 			migrationsFolder: MIGRATIONS,
-			pingTetra: async () => ({}),
+			pingKermo: async () => ({}),
 			log: silent
 		});
 		expect(report).toEqual({ ok: false, failed: ['migrations'] });
 	});
 
-	it('fails Tetra when the socket is unreachable', async () => {
+	it('fails Kermo when the socket is unreachable', async () => {
 		const connection = migrateTo(open());
 		const report = await checkHealth({
 			openDatabase: async () => connection,
 			migrationsFolder: MIGRATIONS,
-			pingTetra: async () => {
-				throw new TetraError('unavailable', 'Cannot connect to Tetra');
+			pingKermo: async () => {
+				throw new KermoError('unavailable', 'Cannot connect to Kermo');
 			},
 			log: silent
 		});
-		expect(report).toEqual({ ok: false, failed: ['tetra'] });
+		expect(report).toEqual({ ok: false, failed: ['kermo'] });
 	});
 
-	it('passes Tetra when it answers that it is busy', async () => {
+	it('passes Kermo when it answers that it is busy', async () => {
 		const connection = migrateTo(open());
 		const report = await checkHealth({
 			openDatabase: async () => connection,
 			migrationsFolder: MIGRATIONS,
-			pingTetra: async () => {
-				throw new TetraError('rate_limited', 'Slow down', 5);
+			pingKermo: async () => {
+				throw new KermoError('rate_limited', 'Slow down', 5);
 			},
 			log: silent
 		});
 		expect(report).toEqual({ ok: true, failed: [] });
 	});
 
-	it('fails Tetra when it refuses the dashboard', async () => {
+	it('fails Kermo when it refuses the dashboard', async () => {
 		const connection = migrateTo(open());
 		const report = await checkHealth({
 			openDatabase: async () => connection,
 			migrationsFolder: MIGRATIONS,
-			pingTetra: async () => {
-				throw new TetraError('wrong_client', 'This peer is not the dashboard');
+			pingKermo: async () => {
+				throw new KermoError('wrong_client', 'This peer is not the dashboard');
 			},
 			log: silent
 		});
-		expect(report).toEqual({ ok: false, failed: ['tetra'] });
+		expect(report).toEqual({ ok: false, failed: ['kermo'] });
 	});
 
-	it('fails Tetra when it does not answer in time', async () => {
+	it('fails Kermo when it does not answer in time', async () => {
 		const connection = migrateTo(open());
 		const report = await checkHealth({
 			openDatabase: async () => connection,
 			migrationsFolder: MIGRATIONS,
-			pingTetra: () => new Promise(() => {}),
+			pingKermo: () => new Promise(() => {}),
 			timeoutMs: 20,
 			log: silent
 		});
-		expect(report).toEqual({ ok: false, failed: ['tetra'] });
+		expect(report).toEqual({ ok: false, failed: ['kermo'] });
 	});
 });
 
@@ -194,22 +194,22 @@ describe('singleFlight', () => {
 		expect(await third).toBe(2);
 	});
 
-	it('keeps one Tetra request across checks that time out waiting for it', async () => {
+	it('keeps one Kermo request across checks that time out waiting for it', async () => {
 		const connection = migrateTo(open());
 		let pings = 0;
-		const pingTetra = singleFlight(() => {
+		const pingKermo = singleFlight(() => {
 			pings++;
 			return new Promise(() => {});
 		});
 		const deps = {
 			openDatabase: async () => connection,
 			migrationsFolder: MIGRATIONS,
-			pingTetra,
+			pingKermo,
 			timeoutMs: 20,
 			log: silent
 		};
-		expect((await checkHealth(deps)).failed).toEqual(['tetra']);
-		expect((await checkHealth(deps)).failed).toEqual(['tetra']);
+		expect((await checkHealth(deps)).failed).toEqual(['kermo']);
+		expect((await checkHealth(deps)).failed).toEqual(['kermo']);
 		expect(pings).toBe(1);
 	});
 

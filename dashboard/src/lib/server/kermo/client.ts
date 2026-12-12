@@ -2,20 +2,20 @@ import { randomUUID } from 'node:crypto';
 import type { Socket } from 'node:net';
 import { Agent, buildConnector, WebSocket as UndiciWebSocket } from 'undici';
 import {
-	TETRA_PROTOCOL_VERSION,
-	TetraError,
-	type TetraClient,
-	type TetraErrorCode,
-	type TetraHello,
-	type TetraOp,
-	type TetraParams,
-	type TetraResult
+	KERMO_PROTOCOL_VERSION,
+	KermoError,
+	type KermoClient,
+	type KermoErrorCode,
+	type KermoHello,
+	type KermoOp,
+	type KermoParams,
+	type KermoResult
 } from './protocol';
 
-export const DEFAULT_TETRA_SOCKET = '/run/tetra/tetra.sock';
+export const DEFAULT_KERMO_SOCKET = '/run/kermo/kermo.sock';
 const REQUEST_TIMEOUT_MS = 120_000;
 const CONNECT_TIMEOUT_MS = 5_000;
-/** How long `close()` waits for Tetra to finish the closing handshake. */
+/** How long `close()` waits for Kermo to finish the closing handshake. */
 const CLOSE_TIMEOUT_MS = 1_000;
 
 type ResponseFrame =
@@ -24,11 +24,11 @@ type ResponseFrame =
 			type: 'response';
 			id: string;
 			ok: false;
-			error: { code: TetraErrorCode; message: string; retry_after?: number };
+			error: { code: KermoErrorCode; message: string; retry_after?: number };
 	  };
 
 type ServerFrame =
-	TetraHello | ResponseFrame | { type: 'error'; error: { code: TetraErrorCode; message: string } };
+	KermoHello | ResponseFrame | { type: 'error'; error: { code: KermoErrorCode; message: string } };
 
 type Pending = {
 	resolve: (value: unknown) => void;
@@ -49,25 +49,25 @@ function settledBy<T>(promise: Promise<T>, ms: number): Promise<T | null> {
 
 type Connection = {
 	socket: InstanceType<typeof UndiciWebSocket>;
-	hello: TetraHello;
+	hello: KermoHello;
 };
 
 /**
- * One WebSocket to Tetra's local socket, shared by every browser session.
+ * One WebSocket to Kermo's local socket, shared by every browser session.
  * Requests carry their own token and run concurrently, so responses are
  * matched by id. The connection is opened lazily and reopened after it drops.
- * Tetra identifies the dashboard by the socket's peer UID.
+ * Kermo identifies the dashboard by the socket's peer UID.
  */
-export class SocketTetraClient implements TetraClient {
+export class SocketKermoClient implements KermoClient {
 	readonly #socketPath: string;
 	readonly #dispatcher: Agent;
 	#connecting: Promise<Connection> | null = null;
 	#closed = false;
 	readonly #pending = new Map<string, Pending>();
-	/** The raw sockets, which `close()` destroys if Tetra stops answering. */
+	/** The raw sockets, which `close()` destroys if Kermo stops answering. */
 	readonly #sockets = new Set<Socket>();
 
-	constructor(socketPath = DEFAULT_TETRA_SOCKET) {
+	constructor(socketPath = DEFAULT_KERMO_SOCKET) {
 		this.#socketPath = socketPath;
 		const connect = buildConnector({ socketPath });
 		this.#dispatcher = new Agent({
@@ -77,7 +77,7 @@ export class SocketTetraClient implements TetraClient {
 					// A connect that finishes after close() must not leave a socket open.
 					if (socket && this.#closed) {
 						socket.destroy();
-						return callback(new TetraError('unavailable', 'The Tetra client is closed'), null);
+						return callback(new KermoError('unavailable', 'The Kermo client is closed'), null);
 					}
 					if (socket) {
 						this.#sockets.add(socket);
@@ -88,25 +88,25 @@ export class SocketTetraClient implements TetraClient {
 		});
 	}
 
-	async hello(): Promise<TetraHello> {
+	async hello(): Promise<KermoHello> {
 		return (await this.#connection()).hello;
 	}
 
-	async call<O extends TetraOp>(
+	async call<O extends KermoOp>(
 		op: O,
-		params: TetraParams<O>,
+		params: KermoParams<O>,
 		token?: string
-	): Promise<TetraResult<O>> {
+	): Promise<KermoResult<O>> {
 		const { socket } = await this.#connection();
 		// The connection may have closed while this call waited for it.
 		if (this.#closed || socket.readyState !== UndiciWebSocket.OPEN) {
-			throw new TetraError('unavailable', 'The connection to Tetra closed');
+			throw new KermoError('unavailable', 'The connection to Kermo closed');
 		}
 		const id = randomUUID();
-		return new Promise<TetraResult<O>>((resolve, reject) => {
+		return new Promise<KermoResult<O>>((resolve, reject) => {
 			const timer = setTimeout(() => {
 				this.#pending.delete(id);
-				reject(new TetraError('unavailable', `Tetra did not answer ${op} in time`));
+				reject(new KermoError('unavailable', `Kermo did not answer ${op} in time`));
 			}, REQUEST_TIMEOUT_MS);
 			this.#pending.set(id, {
 				resolve: resolve as (value: unknown) => void,
@@ -126,8 +126,8 @@ export class SocketTetraClient implements TetraClient {
 		this.#closed = true;
 		const connecting = this.#connecting;
 		this.#connecting = null;
-		this.#failPending(new TetraError('unavailable', 'The Tetra client is closed'));
-		// Both waits share one deadline, so a Tetra that accepted the socket but
+		this.#failPending(new KermoError('unavailable', 'The Kermo client is closed'));
+		// Both waits share one deadline, so a Kermo that accepted the socket but
 		// never sent `hello` can't hold shutdown for the whole connect timeout.
 		const deadline = Date.now() + CLOSE_TIMEOUT_MS;
 		const connection = connecting ? await settledBy(connecting, CLOSE_TIMEOUT_MS) : null;
@@ -142,7 +142,7 @@ export class SocketTetraClient implements TetraClient {
 				socket.close();
 			});
 		}
-		// Tetra did not answer the close handshake. The upgraded socket no longer
+		// Kermo did not answer the close handshake. The upgraded socket no longer
 		// belongs to the dispatcher, so destroying that alone would leave it open.
 		for (const socket of this.#sockets) socket.destroy();
 		await this.#dispatcher.destroy();
@@ -150,7 +150,7 @@ export class SocketTetraClient implements TetraClient {
 
 	#connection(): Promise<Connection> {
 		if (this.#closed) {
-			return Promise.reject(new TetraError('unavailable', 'The Tetra client is closed'));
+			return Promise.reject(new KermoError('unavailable', 'The Kermo client is closed'));
 		}
 		this.#connecting ??= this.#connect().catch((error) => {
 			this.#connecting = null;
@@ -160,15 +160,15 @@ export class SocketTetraClient implements TetraClient {
 	}
 
 	#connect(): Promise<Connection> {
-		// The HTTP host and path are ignored by Tetra; only the socket matters.
+		// The HTTP host and path are ignored by Kermo; only the socket matters.
 		const socket = new UndiciWebSocket('ws://localhost/', { dispatcher: this.#dispatcher });
 		return new Promise<Connection>((resolve, reject) => {
-			let hello: TetraHello | null = null;
+			let hello: KermoHello | null = null;
 			const unavailable = (message: string) =>
-				new TetraError('unavailable', `${message} (${this.#socketPath})`);
+				new KermoError('unavailable', `${message} (${this.#socketPath})`);
 			const timer = setTimeout(() => {
 				socket.close();
-				reject(unavailable('Timed out connecting to Tetra'));
+				reject(unavailable('Timed out connecting to Kermo'));
 			}, CONNECT_TIMEOUT_MS);
 
 			socket.addEventListener('message', (event) => {
@@ -180,9 +180,9 @@ export class SocketTetraClient implements TetraClient {
 				}
 				if (frame.type === 'hello') {
 					clearTimeout(timer);
-					if (frame.protocol_version !== TETRA_PROTOCOL_VERSION) {
+					if (frame.protocol_version !== KERMO_PROTOCOL_VERSION) {
 						console.warn(
-							`[tetra] protocol ${frame.protocol_version}, dashboard expects ${TETRA_PROTOCOL_VERSION}`
+							`[kermo] protocol ${frame.protocol_version}, dashboard expects ${KERMO_PROTOCOL_VERSION}`
 						);
 					}
 					hello = frame;
@@ -190,11 +190,11 @@ export class SocketTetraClient implements TetraClient {
 					return;
 				}
 				if (frame.type === 'error') {
-					// Sent without an id, for example when Tetra refuses this peer.
+					// Sent without an id, for example when Kermo refuses this peer.
 					clearTimeout(timer);
-					const error = new TetraError(frame.error.code, frame.error.message);
+					const error = new KermoError(frame.error.code, frame.error.message);
 					if (!hello) reject(error);
-					else console.error('[tetra] connection error:', frame.error.message);
+					else console.error('[kermo] connection error:', frame.error.message);
 					return;
 				}
 				this.#settle(frame);
@@ -203,8 +203,8 @@ export class SocketTetraClient implements TetraClient {
 			socket.addEventListener('close', () => {
 				clearTimeout(timer);
 				this.#connecting = null;
-				if (!hello) reject(unavailable('Cannot connect to Tetra'));
-				this.#failPending(unavailable('The connection to Tetra closed'));
+				if (!hello) reject(unavailable('Cannot connect to Kermo'));
+				this.#failPending(unavailable('The connection to Kermo closed'));
 			});
 			socket.addEventListener('error', () => {
 				// `close` follows and does the cleanup.
@@ -220,11 +220,11 @@ export class SocketTetraClient implements TetraClient {
 		if (frame.ok) pending.resolve(frame.result);
 		else
 			pending.reject(
-				new TetraError(frame.error.code, frame.error.message, frame.error.retry_after)
+				new KermoError(frame.error.code, frame.error.message, frame.error.retry_after)
 			);
 	}
 
-	#failPending(error: TetraError) {
+	#failPending(error: KermoError) {
 		for (const [id, pending] of this.#pending) {
 			clearTimeout(pending.timer);
 			pending.reject(error);

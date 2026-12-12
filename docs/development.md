@@ -2,17 +2,17 @@
 
 ```sh
 pnpm install
-TETRA_MOCK=1 pnpm dev
+KERMO_MOCK=1 pnpm dev
 ```
 
 Dashboard creates and migrates its SQLite database on startup, in
 `~/.local/state/ultramarine-dashboard` (see [configuration](configuration.md)).
 No other configuration is needed in development.
 
-## Mock Tetra
+## Mock Kermo
 
-`TETRA_MOCK=1` runs an in-memory Tetra (see [Tetra](tetra.md#the-mock)), for
-when you don't have a Tetra build with the session API. Its accounts:
+`KERMO_MOCK=1` runs an in-memory Kermo (see [Kermo](kermo.md#the-mock)), for
+when you don't have a Kermo build with the session API. Its accounts:
 
 | Account | Password | Notes                                                                        |
 | ------- | -------- | ---------------------------------------------------------------------------- |
@@ -46,13 +46,13 @@ cd dashboard  # migrations are read from ./drizzle
 UM_DASHBOARD_STATE_DIR=$(mktemp -d) PORT=3972 ORIGIN=http://localhost:3972 node build
 ```
 
-A production build needs a real Tetra and refuses `TETRA_MOCK`. To build the
+A production build needs a real Kermo and refuses `KERMO_MOCK`. To build the
 container image, see [container image](container-image.md).
 
 ## Container stack
 
 [`dashboard/dev`](../dashboard/dev) runs Dashboard in a container against
-either the mock or a Tetra on this machine, with its SQLite database in a named
+either the mock or a Kermo on this machine, with its SQLite database in a named
 volume. Both services publish `127.0.0.1:3972`, so run one at a time.
 
 ### Against the mock
@@ -63,52 +63,52 @@ podman compose up --build -d dashboard
 ./smoke.sh
 ```
 
-This runs the dev server (`vite dev`) with `TETRA_MOCK=1`. `src/` and
+This runs the dev server (`vite dev`) with `KERMO_MOCK=1`. `src/` and
 `static/` are mounted, so edits reload. Open `http://localhost:3972` and sign
-in with a [mock account](#mock-tetra).
+in with a [mock account](#mock-kermo).
 
-### Against a local Tetra
+### Against a local Kermo
 
-This runs the production image (`dashboard/Containerfile`) against a Tetra on
-this machine. Tetra only accepts the dashboard's account on its socket, so the
-container maps your account onto the image's user and Tetra is told to treat
+This runs the production image (`dashboard/Containerfile`) against a Kermo on
+this machine. Kermo only accepts the dashboard's account on its socket, so the
+container maps your account onto the image's user and Kermo is told to treat
 your account as the dashboard.
 
-1. Start Tetra with `--dashboard-user "$USER"` and scratch state, from a Tetra
+1. Start Kermo with `--dashboard-user "$USER"` and scratch state, from a Kermo
    checkout:
 
    ```sh
    cargo build
-   sudo install -d -m 0755 /run/tetra-dev
-   sudo target/debug/tetra agent-serve \
-     --socket /run/tetra-dev/tetra.sock \
+   sudo install -d -m 0755 /run/kermo-dev
+   sudo target/debug/kermo agent-serve \
+     --socket /run/kermo-dev/kermo.sock \
      --dashboard-user "$USER" \
-     --identity-dir /tmp/tetra-identity --state-dir /tmp/tetra-state
+     --identity-dir /tmp/kermo-identity --state-dir /tmp/kermo-state
    ```
 
    The socket is `root:root 0660`. Let your group connect:
 
    ```sh
-   sudo chgrp "$(id -gn)" /run/tetra-dev/tetra.sock
+   sudo chgrp "$(id -gn)" /run/kermo-dev/kermo.sock
    ```
 
-   On a host with the `tetra` package, you can instead run `tetra.service` with
-   `TETRA_DASHBOARD_USER=$USER` in a drop-in and add yourself to the `tetra`
-   group. The socket is then `/run/tetra/tetra.sock`.
+   On a host with the `kermo` package, you can instead run `kermo.service` with
+   `KERMO_DASHBOARD_USER=$USER` in a drop-in and add yourself to the `kermo`
+   group. The socket is then `/run/kermo/kermo.sock`.
 
 2. Start the dashboard:
 
    ```sh
    cd dashboard/dev
-   TETRA_SOCKET_DIR=/run/tetra-dev podman compose --profile tetra up --build -d dashboard-tetra
+   KERMO_SOCKET_DIR=/run/kermo-dev podman compose --profile kermo up --build -d dashboard-kermo
    ./smoke.sh
    ```
 
-   `TETRA_SOCKET_DIR` defaults to `/run/tetra`.
+   `KERMO_SOCKET_DIR` defaults to `/run/kermo`.
 
 Sign in at `http://localhost:3972` with an account on this machine.
 Administrators are members of `ultramarine-admin` or `wheel`. With scratch
-state Tetra has no access configuration, so passkeys are off.
+state Kermo has no access configuration, so passkeys are off.
 
 The container runs with `label=disable`, because SELinux doesn't let a
 container connect to the socket otherwise. That's a development shortcut. The

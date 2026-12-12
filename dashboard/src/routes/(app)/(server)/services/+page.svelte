@@ -62,7 +62,7 @@
 
 	async function editEntry(id: string) {
 		try {
-			// Start from Tetra's current entry, not the list loaded earlier.
+			// Start from Kermo's current entry, not the list loaded earlier.
 			fillEditor(await getLauncherEntry({ id }));
 		} catch (err) {
 			loadError = getErrorMessage(err, t('services.loadOneFailed'));

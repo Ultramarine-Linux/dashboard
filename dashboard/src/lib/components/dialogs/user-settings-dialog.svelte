@@ -107,7 +107,7 @@
 		user
 	}: Props = $props();
 
-	// Accounts are system accounts: Tetra checks the password with PAM, so it is
+	// Accounts are system accounts: Kermo checks the password with PAM, so it is
 	// changed on the console or over SSH, not here.
 
 	let security = $state<AccountSecurity | null>(null);

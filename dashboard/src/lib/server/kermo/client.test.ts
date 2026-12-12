@@ -5,11 +5,11 @@ import type { Duplex } from 'node:stream';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SocketTetraClient } from './client';
-import { TETRA_PROTOCOL_VERSION, TetraError } from './protocol';
+import { SocketKermoClient } from './client';
+import { KERMO_PROTOCOL_VERSION, KermoError } from './protocol';
 
 /**
- * A tiny WebSocket server on a Unix socket, standing in for Tetra. It speaks
+ * A tiny WebSocket server on a Unix socket, standing in for Kermo. It speaks
  * just enough of RFC 6455 (unfragmented text frames) for these tests.
  */
 type Request = { id: string; op: string; token?: string; params: Record<string, unknown> };
@@ -55,7 +55,7 @@ let sockets: Duplex[];
 
 /**
  * `answerClose: false` makes the server ignore the client's close frame, like
- * a Tetra that hangs.
+ * a Kermo that hangs.
  */
 function startServer(
 	handler: Handler,
@@ -77,7 +77,7 @@ function startServer(
 			send(
 				firstFrame ?? {
 					type: 'hello',
-					protocol_version: TETRA_PROTOCOL_VERSION,
+					protocol_version: KERMO_PROTOCOL_VERSION,
 					client: 'dashboard',
 					host_fingerprint: 'test',
 					setup_required: false,
@@ -98,8 +98,8 @@ function startServer(
 }
 
 beforeEach(() => {
-	directory = mkdtempSync(join(tmpdir(), 'tetra-socket-'));
-	socketPath = join(directory, 'tetra.sock');
+	directory = mkdtempSync(join(tmpdir(), 'kermo-socket-'));
+	socketPath = join(directory, 'kermo.sock');
 	sockets = [];
 });
 
@@ -109,14 +109,14 @@ afterEach(async () => {
 	rmSync(directory, { recursive: true, force: true });
 });
 
-describe('SocketTetraClient', () => {
+describe('SocketKermoClient', () => {
 	it('reads the hello frame and sends requests with the token', async () => {
 		const seen: Request[] = [];
 		await startServer((request, reply) => {
 			seen.push(request);
 			reply({ type: 'response', id: request.id, ok: true, result: { revoked: 1 } });
 		});
-		const client = new SocketTetraClient(socketPath);
+		const client = new SocketKermoClient(socketPath);
 
 		expect((await client.hello()).passkeys_available).toBe(true);
 		expect(await client.call('session.logout', {}, 'tts_token')).toEqual({ revoked: 1 });
@@ -133,7 +133,7 @@ describe('SocketTetraClient', () => {
 				send({ type: 'response', id: pending.id, ok: true, result: { op: pending.op } });
 			}
 		});
-		const client = new SocketTetraClient(socketPath);
+		const client = new SocketKermoClient(socketPath);
 
 		const [status, access] = await Promise.all([
 			client.call('account.status', {}, 't'),
@@ -143,7 +143,7 @@ describe('SocketTetraClient', () => {
 		expect(access).toEqual({ op: 'access.get' });
 	});
 
-	it('turns error responses into TetraErrors', async () => {
+	it('turns error responses into KermoErrors', async () => {
 		await startServer((request, reply) =>
 			reply({
 				type: 'response',
@@ -152,10 +152,10 @@ describe('SocketTetraClient', () => {
 				error: { code: 'rate_limited', message: 'slow down', retry_after: 12 }
 			})
 		);
-		const client = new SocketTetraClient(socketPath);
+		const client = new SocketKermoClient(socketPath);
 
 		const error = await client.call('setup.status', {}).catch((cause) => cause);
-		expect(error).toBeInstanceOf(TetraError);
+		expect(error).toBeInstanceOf(KermoError);
 		expect(error).toMatchObject({ code: 'rate_limited', retryAfter: 12 });
 	});
 
@@ -164,13 +164,13 @@ describe('SocketTetraClient', () => {
 			type: 'error',
 			error: { code: 'forbidden', message: 'unknown peer' }
 		});
-		const client = new SocketTetraClient(socketPath);
+		const client = new SocketKermoClient(socketPath);
 
 		await expect(client.hello()).rejects.toMatchObject({ code: 'forbidden' });
 	});
 
 	it('reports a missing socket as unavailable', async () => {
-		const client = new SocketTetraClient(join(directory, 'missing.sock'));
+		const client = new SocketKermoClient(join(directory, 'missing.sock'));
 		await expect(client.hello()).rejects.toMatchObject({ code: 'unavailable' });
 	});
 
@@ -178,7 +178,7 @@ describe('SocketTetraClient', () => {
 		await startServer((request, reply) =>
 			reply({ type: 'response', id: request.id, ok: true, result: { ok: true } })
 		);
-		const client = new SocketTetraClient(socketPath);
+		const client = new SocketKermoClient(socketPath);
 		await client.call('setup.status', {});
 
 		for (const socket of sockets) socket.destroy();
@@ -189,7 +189,7 @@ describe('SocketTetraClient', () => {
 	});
 });
 
-describe('SocketTetraClient.close', () => {
+describe('SocketKermoClient.close', () => {
 	/**
 	 * The client's side of the connection is gone. http.Server sockets are
 	 * half-open, so the server sees `end` and keeps its own side open.
@@ -205,9 +205,9 @@ describe('SocketTetraClient.close', () => {
 	it('closes the connection and fails requests in flight', async () => {
 		let received = () => {};
 		const sent = new Promise<void>((resolve) => (received = resolve));
-		// Tetra receives the request and never answers it.
+		// Kermo receives the request and never answers it.
 		await startServer(() => received());
-		const client = new SocketTetraClient(socketPath);
+		const client = new SocketKermoClient(socketPath);
 		await client.hello();
 		// Attach the assertion now, so the rejection is never unhandled.
 		const inFlight = expect(client.call('setup.status', {})).rejects.toMatchObject({
@@ -223,9 +223,9 @@ describe('SocketTetraClient.close', () => {
 		await closedByClient(sockets[0]);
 	});
 
-	it('stops waiting when Tetra does not answer the close handshake', async () => {
+	it('stops waiting when Kermo does not answer the close handshake', async () => {
 		await startServer(() => {}, undefined, { answerClose: false });
-		const client = new SocketTetraClient(socketPath);
+		const client = new SocketKermoClient(socketPath);
 		await client.hello();
 
 		const started = performance.now();
@@ -235,10 +235,10 @@ describe('SocketTetraClient.close', () => {
 		await closedByClient(sockets[0]);
 	});
 
-	it('does not wait out the connect timeout when Tetra never says hello', async () => {
+	it('does not wait out the connect timeout when Kermo never says hello', async () => {
 		// Any frame other than `hello`: the client keeps waiting for it.
 		await startServer(() => {}, { type: 'response', id: 'unrelated', ok: true, result: {} });
-		const client = new SocketTetraClient(socketPath);
+		const client = new SocketKermoClient(socketPath);
 		const upgraded = new Promise<void>((resolve) => server.once('upgrade', () => resolve()));
 		// Attach the assertion now: hello() can reject before close() resolves.
 		const connecting = expect(client.hello()).rejects.toMatchObject({ code: 'unavailable' });
@@ -254,7 +254,7 @@ describe('SocketTetraClient.close', () => {
 
 	it('fails a call that was waiting for the connection when it closed', async () => {
 		await startServer(() => {});
-		const client = new SocketTetraClient(socketPath);
+		const client = new SocketKermoClient(socketPath);
 		await client.hello();
 		const call = expect(client.call('setup.status', {})).rejects.toMatchObject({
 			code: 'unavailable'
@@ -268,7 +268,7 @@ describe('SocketTetraClient.close', () => {
 		await startServer((request, reply) =>
 			reply({ type: 'response', id: request.id, ok: true, result: { ok: true } })
 		);
-		const client = new SocketTetraClient(socketPath);
+		const client = new SocketKermoClient(socketPath);
 		await client.call('setup.status', {});
 		await client.close();
 
@@ -277,7 +277,7 @@ describe('SocketTetraClient.close', () => {
 	});
 
 	it('works before anything connected, and twice', async () => {
-		const client = new SocketTetraClient(join(directory, 'missing.sock'));
+		const client = new SocketKermoClient(join(directory, 'missing.sock'));
 		await client.close();
 		await client.close();
 		await expect(client.hello()).rejects.toMatchObject({ code: 'unavailable' });

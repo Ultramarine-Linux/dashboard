@@ -2,11 +2,11 @@ import { isHttpError, isRedirect, type Cookies, type RequestEvent } from '@svelt
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { handle } from '../../hooks.server';
 import { actions, load } from '../../routes/login/+page.server';
-import { MockTetra, totpCode } from './tetra/mock';
-import { setTetraForTesting } from './tetra';
+import { MockKermo, totpCode } from './kermo/mock';
+import { setKermoForTesting } from './kermo';
 import { SESSION_COOKIE } from './session';
 
-/** Logging in and authorizing pages against the Tetra mock, through the real hook and actions. */
+/** Logging in and authorizing pages against the Kermo mock, through the real hook and actions. */
 
 class TestCookies {
 	readonly values = new Map<string, string>();
@@ -62,15 +62,15 @@ async function request(path: string, cookies: TestCookies) {
 	);
 }
 
-let mock: MockTetra;
+let mock: MockKermo;
 const now = () => Math.floor(Date.now() / 1000);
 
 beforeEach(() => {
-	mock = new MockTetra();
-	setTetraForTesting(mock);
+	mock = new MockKermo();
+	setKermoForTesting(mock);
 });
 
-afterEach(() => setTetraForTesting(null));
+afterEach(() => setKermoForTesting(null));
 
 describe('password login', () => {
 	it('logs in with password and TOTP and stores the token in an httpOnly cookie', async () => {
@@ -144,7 +144,7 @@ describe('password login', () => {
 });
 
 describe('passkey login', () => {
-	it('relays the ceremony to Tetra and logs in', async () => {
+	it('relays the ceremony to Kermo and logs in', async () => {
 		const admin = await mock.call('auth.password', { username: 'admin', password: 'admin' });
 		const token = (admin as { token: string }).token;
 		const register = await mock.call('account.passkey_register_begin', {}, token);
@@ -217,7 +217,7 @@ describe('page authorization', () => {
 		}
 	});
 
-	it('clears the cookie when Tetra ends the session', async () => {
+	it('clears the cookie when Kermo ends the session', async () => {
 		const cookies = await loggedIn('admin', 'admin');
 		await mock.call('session.logout', {}, cookies.get(SESSION_COOKIE));
 		expect(await request('/services', cookies)).toEqual({

@@ -12,20 +12,20 @@ import { defaultLocale, localeCookie, negotiateLocale, translate } from '#lib/i1
 import { clearSessionCookie, readSessionToken } from '#lib/server/session.js';
 import {
 	ACCESSIBILITY_FIXTURE_TOKEN,
-	checkTetraConfiguration,
-	closeTetraOnShutdown,
-	getTetra,
-	isTetraError
-} from '#lib/server/tetra/index.js';
+	checkKermoConfiguration,
+	closeKermoOnShutdown,
+	getKermo,
+	isKermoError
+} from '#lib/server/kermo/index.js';
 
 function isOidcEndpoint(pathname: string) {
 	return pathname === '/api/auth' || pathname.startsWith('/api/auth/');
 }
 
 /**
- * Load the caller's Tetra session. Tetra re-checks the account on every
+ * Load the caller's Kermo session. Kermo re-checks the account on every
  * request, so identity and permissions are never cached past this request.
- * Returns false when Tetra cannot be reached.
+ * Returns false when Kermo cannot be reached.
  */
 async function loadSession(event: RequestEvent): Promise<boolean> {
 	const token =
@@ -35,14 +35,14 @@ async function loadSession(event: RequestEvent): Promise<boolean> {
 	if (!token) return true;
 
 	try {
-		const info = await instrument('tetra.session.info', () =>
-			getTetra().call('session.info', {}, token)
+		const info = await instrument('kermo.session.info', () =>
+			getKermo().call('session.info', {}, token)
 		);
 		if (info.session.kind !== 'user' || !info.user) {
 			clearSessionCookie(event.cookies);
 			return true;
 		}
-		event.locals.tetraToken = token;
+		event.locals.kermoToken = token;
 		event.locals.session = info.session;
 		event.locals.permissions = info.permissions ?? {};
 		event.locals.user = {
@@ -54,12 +54,12 @@ async function loadSession(event: RequestEvent): Promise<boolean> {
 		};
 		return true;
 	} catch (cause) {
-		if (isTetraError(cause, 'unauthenticated') || isTetraError(cause, 'wrong_client')) {
+		if (isKermoError(cause, 'unauthenticated') || isKermoError(cause, 'wrong_client')) {
 			clearSessionCookie(event.cookies);
 			return true;
 		}
-		if (isTetraError(cause, 'unavailable')) {
-			console.error('[tetra]', cause.message);
+		if (isKermoError(cause, 'unavailable')) {
+			console.error('[kermo]', cause.message);
 			return false;
 		}
 		throw cause;
@@ -88,9 +88,9 @@ function withLocale(handle: Handle): Handle {
 const handleSession: Handle = async ({ event, resolve }) => {
 	const { pathname } = event.url;
 
-	// Better Auth only serves the OIDC provider for apps; logins go to Tetra.
+	// Better Auth only serves the OIDC provider for apps; logins go to Kermo.
 	if (isOidcEndpoint(pathname)) {
-		// The issuer comes from ORIGIN, which Tetra writes once the server's
+		// The issuer comes from ORIGIN, which Kermo writes once the server's
 		// hostname is set. Pages work without it; single sign-on can't.
 		if (hostnameNotConfigured()) return hostnameNotConfiguredResponse();
 		if (building) return resolve(event);
@@ -117,7 +117,7 @@ const handleSession: Handle = async ({ event, resolve }) => {
 	const access = routeAccess(pathname);
 
 	if (access !== 'public' && !event.locals.user) {
-		if (!reachable) error(503, translate(event.locals.locale, 'errors.tetraUnreachable'));
+		if (!reachable) error(503, translate(event.locals.locale, 'errors.kermoUnreachable'));
 		const redirectTo = `${pathname}${event.url.search}`;
 		redirect(
 			303,
@@ -136,10 +136,10 @@ const handleSession: Handle = async ({ event, resolve }) => {
 
 export const init: ServerInit = async () => {
 	if (building) return;
-	checkTetraConfiguration();
+	checkKermoConfiguration();
 	// adapter-node emits the shutdown event; the dev server doesn't, and would
 	// stack a listener on every reload.
-	if (!dev) closeTetraOnShutdown();
+	if (!dev) closeKermoOnShutdown();
 	await initDatabase();
 	// Seeds the recipe cache from the image if needed (local files only) and
 	// starts background refreshes; never waits on the network.

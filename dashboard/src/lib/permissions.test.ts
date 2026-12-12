@@ -32,7 +32,7 @@ describe('page permissions', () => {
 });
 
 describe('route access', () => {
-	it('maps pages to Tetra permissions', () => {
+	it('maps pages to Kermo permissions', () => {
 		expect(routeAccess('/services')).toEqual({ page: 'launcher' });
 		expect(routeAccess('/quadlets/demo.container')).toEqual({ page: 'apps' });
 		expect(routeAccess('/proxy')).toEqual({ page: 'network' });

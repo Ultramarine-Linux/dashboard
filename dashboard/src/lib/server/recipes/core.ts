@@ -41,7 +41,7 @@ export type CatalogIndexEntry = {
 	icon: string | null;
 	version: string;
 	catalog: RecipeTier;
-	/** Tetra `bundle_sha256` over the recipe and its templates. */
+	/** Kermo `bundle_sha256` over the recipe and its templates. */
 	sha256: string;
 	/** Bundle path, relative to the index. */
 	bundle: string;
@@ -73,7 +73,7 @@ export type RecipeBundle = {
 	id: string;
 	version: string;
 	sha256: string;
-	/** Recipe YAML, sent to Tetra as is. */
+	/** Recipe YAML, sent to Kermo as is. */
 	recipe: string;
 	templates: Record<string, string>;
 	locales: Record<string, RecipeStrings>;
@@ -115,7 +115,7 @@ const SHA256 = /^[0-9a-f]{64}$/;
 /** Plain relative paths only: no `..`, no scheme, no query, no percent-encoding. */
 const BUNDLE_PATH = /^[A-Za-z0-9_~-][A-Za-z0-9._~-]*(\/[A-Za-z0-9._~-]+)*$/;
 
-/** Port of Tetra's `bundle_sha256` (src/catalog/verification.rs). */
+/** Port of Kermo's `bundle_sha256` (src/catalog/verification.rs). */
 export function bundleSha256(recipe: string, templates: Record<string, string>): string {
 	const hash = createHash('sha256');
 	const u64 = (value: number) => {
@@ -128,7 +128,7 @@ export function bundleSha256(recipe: string, templates: Record<string, string>):
 		hash.update(u64(bytes.length));
 		hash.update(bytes);
 	};
-	hash.update('tetra-recipe-bundle-v1\0');
+	hash.update('kermo-recipe-bundle-v1\0');
 	field(recipe);
 	const entries = Object.entries(templates).sort(([a], [b]) =>
 		Buffer.compare(Buffer.from(a), Buffer.from(b))
@@ -212,7 +212,7 @@ export function resolveBundleUrl(catalogUrl: string, path: string): string {
 	return resolved.href;
 }
 
-/** Tetra's `RecipeSource`, sent with `apps.create`. */
+/** Kermo's `RecipeSource`, sent with `apps.create`. */
 export type RecipeSource = {
 	catalog: RecipeTier | 'custom';
 	url: string;
@@ -220,7 +220,7 @@ export type RecipeSource = {
 };
 
 /**
- * The source Tetra is told about for a catalog recipe. Only the built-in
+ * The source Kermo is told about for a catalog recipe. Only the built-in
  * Fyra Labs catalog can vouch for a recipe as `official` or `community`;
  * whatever a catalog an administrator added claims, its recipes are `custom`.
  */

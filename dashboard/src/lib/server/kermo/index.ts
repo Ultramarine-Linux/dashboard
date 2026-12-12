@@ -1,34 +1,34 @@
 import { dev } from '$app/env';
-import { TETRA_MOCK, ACCESSIBILITY_FIXTURES, TETRA_SOCKET_PATH } from '$app/env/private';
-import { DEFAULT_TETRA_SOCKET, SocketTetraClient } from './client';
-import { MockTetra } from './mock';
-import type { TetraClient } from './protocol';
+import { KERMO_MOCK, ACCESSIBILITY_FIXTURES, KERMO_SOCKET_PATH } from '$app/env/private';
+import { DEFAULT_KERMO_SOCKET, SocketKermoClient } from './client';
+import { MockKermo } from './mock';
+import type { KermoClient } from './protocol';
 
 export * from './protocol';
 
 /** The token the accessibility fixtures are logged in with. */
 export const ACCESSIBILITY_FIXTURE_TOKEN = 'tts_accessibility-fixture';
 
-let client: TetraClient | null = null;
+let client: KermoClient | null = null;
 
-export type TetraMode = 'socket' | 'mock' | 'fixtures';
+export type KermoMode = 'socket' | 'mock' | 'fixtures';
 
 /**
- * Which Tetra to talk to. Both development switches are refused by production
+ * Which Kermo to talk to. Both development switches are refused by production
  * builds when set to anything at all: the mock accepts any registered passkey
  * without checking its signature, and the accessibility fixtures log every
  * visitor in as an administrator.
  */
-export function resolveTetraMode(options: {
+export function resolveKermoMode(options: {
 	development: boolean;
 	mock: string | undefined;
 	fixtures: string | undefined;
-}): TetraMode {
+}): KermoMode {
 	const mock = options.mock?.trim();
 	const fixtures = options.fixtures?.trim();
 	if (!options.development) {
 		for (const [name, value] of [
-			['TETRA_MOCK', mock],
+			['KERMO_MOCK', mock],
 			['ACCESSIBILITY_FIXTURES', fixtures]
 		] as const) {
 			if (value) {
@@ -44,48 +44,48 @@ export function resolveTetraMode(options: {
 }
 
 function currentMode() {
-	return resolveTetraMode({
+	return resolveKermoMode({
 		development: dev,
-		mock: TETRA_MOCK,
+		mock: KERMO_MOCK,
 		fixtures: ACCESSIBILITY_FIXTURES
 	});
 }
 
 /** Called from the server `init` hook, so a misconfigured server fails to start. */
-export function checkTetraConfiguration() {
+export function checkKermoConfiguration() {
 	currentMode();
 }
 
-/** The Tetra connection: the local socket, or the mock in development. */
-export function getTetra(): TetraClient {
+/** The Kermo connection: the local socket, or the mock in development. */
+export function getKermo(): KermoClient {
 	if (client) return client;
 
 	switch (currentMode()) {
 		case 'fixtures':
-			client = new MockTetra({ fixtureToken: ACCESSIBILITY_FIXTURE_TOKEN });
+			client = new MockKermo({ fixtureToken: ACCESSIBILITY_FIXTURE_TOKEN });
 			break;
 		case 'mock':
-			console.warn('[tetra] using the in-memory Tetra mock (users admin/admin and user/user)');
-			client = new MockTetra();
+			console.warn('[kermo] using the in-memory Kermo mock (users admin/admin and user/user)');
+			client = new MockKermo();
 			break;
 		case 'socket':
-			client = new SocketTetraClient(TETRA_SOCKET_PATH?.trim() || DEFAULT_TETRA_SOCKET);
+			client = new SocketKermoClient(KERMO_SOCKET_PATH?.trim() || DEFAULT_KERMO_SOCKET);
 	}
 	return client;
 }
 
 /**
- * Close the Tetra connection when adapter-node shuts down. Its open WebSocket
+ * Close the Kermo connection when adapter-node shuts down. Its open WebSocket
  * would otherwise keep Node running after SIGTERM until Podman kills it.
  */
-export function closeTetraOnShutdown(target: NodeJS.EventEmitter = process) {
+export function closeKermoOnShutdown(target: NodeJS.EventEmitter = process) {
 	// The closed client stays in place, so nothing reconnects afterwards.
 	target.once('sveltekit:shutdown', () => {
-		void client?.close?.().catch((error) => console.error('[tetra] closing failed:', error));
+		void client?.close?.().catch((error) => console.error('[kermo] closing failed:', error));
 	});
 }
 
 /** Replace the client, for tests. */
-export function setTetraForTesting(value: TetraClient | null) {
+export function setKermoForTesting(value: KermoClient | null) {
 	client = value;
 }

@@ -1,15 +1,15 @@
 /**
- * Page permissions as Tetra reports them in `session.info`, and the dashboard
- * routes each page covers. Tetra enforces every action itself; these checks
+ * Page permissions as Kermo reports them in `session.info`, and the dashboard
+ * routes each page covers. Kermo enforces every action itself; these checks
  * hide navigation and make the server answer 403 for pages a user cannot see.
  */
 
 /**
- * Tetra's permission pages. `launcher` is the Services page every user gets by
- * default. `system_services` (systemd units and their logs) replaces Tetra's
+ * Kermo's permission pages. `launcher` is the Services page every user gets by
+ * default. `system_services` (systemd units and their logs) replaces Kermo's
  * earlier `services` page; administrators can grant it.
  */
-export type TetraPage =
+export type KermoPage =
 	| 'launcher'
 	| 'system_services'
 	| 'apps'
@@ -25,23 +25,23 @@ export type TetraPage =
 export type PermissionLevel = 'view' | 'manage';
 
 /** `{all: true}` for administrators, `{page: level}` for everyone else. */
-export type Permissions = { all: true } | Partial<Record<TetraPage, PermissionLevel>>;
+export type Permissions = { all: true } | Partial<Record<KermoPage, PermissionLevel>>;
 
 export function isAdminPermissions(permissions: Permissions | null | undefined): boolean {
 	return !!permissions && 'all' in permissions && permissions.all === true;
 }
 
-export function canView(permissions: Permissions | null | undefined, page: TetraPage): boolean {
+export function canView(permissions: Permissions | null | undefined, page: KermoPage): boolean {
 	if (!permissions) return false;
 	if (isAdminPermissions(permissions)) return true;
-	const level = (permissions as Partial<Record<TetraPage, PermissionLevel>>)[page];
+	const level = (permissions as Partial<Record<KermoPage, PermissionLevel>>)[page];
 	return level === 'view' || level === 'manage';
 }
 
-export function canManage(permissions: Permissions | null | undefined, page: TetraPage): boolean {
+export function canManage(permissions: Permissions | null | undefined, page: KermoPage): boolean {
 	if (!permissions) return false;
 	if (isAdminPermissions(permissions)) return true;
-	return (permissions as Partial<Record<TetraPage, PermissionLevel>>)[page] === 'manage';
+	return (permissions as Partial<Record<KermoPage, PermissionLevel>>)[page] === 'manage';
 }
 
 /**
@@ -49,7 +49,7 @@ export function canManage(permissions: Permissions | null | undefined, page: Tet
  * Routes outside this table need administrator, so a new page is never
  * accidentally open.
  */
-export type RouteAccess = { page: TetraPage } | 'admin' | 'authenticated' | 'public';
+export type RouteAccess = { page: KermoPage } | 'admin' | 'authenticated' | 'public';
 
 const PUBLIC_PREFIXES = ['/login', '/health', '/api/auth/'];
 
@@ -78,7 +78,7 @@ function matchesPrefix(pathname: string, prefix: string) {
 export function routeAccess(pathname: string): RouteAccess {
 	if (PUBLIC_PREFIXES.some((prefix) => matchesPrefix(pathname, prefix))) return 'public';
 	// SvelteKit's own assets and remote function endpoints. Remote functions
-	// check the session themselves, and Tetra authorizes every action.
+	// check the session themselves, and Kermo authorizes every action.
 	if (pathname.startsWith('/_app/')) return 'public';
 	if (pathname === '/') return 'authenticated';
 	for (const [prefix, access] of ROUTE_PAGES) {

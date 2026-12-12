@@ -56,7 +56,7 @@ describe('ceremony options', () => {
 });
 
 describe('credential encoding', () => {
-	it('encodes an assertion with the fields Tetra expects', () => {
+	it('encodes an assertion with the fields Kermo expects', () => {
 		const credential = {
 			id: 'BAU',
 			rawId: bytes(4, 5).buffer,

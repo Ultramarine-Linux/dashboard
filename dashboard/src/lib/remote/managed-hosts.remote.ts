@@ -1,8 +1,8 @@
 import { command, query } from '$app/server';
 import { error } from '@sveltejs/kit';
 import { type } from 'arktype';
-import { requireAdmin, requireUser, tetraCall } from '#lib/server/session.js';
-import { isTetraError } from '#lib/server/tetra/index.js';
+import { requireAdmin, requireUser, kermoCall } from '#lib/server/session.js';
+import { isKermoError } from '#lib/server/kermo/index.js';
 import {
 	accessibilityFixtureEnabled,
 	accessibilityFixtureHost
@@ -34,12 +34,12 @@ export type AgentResponse = {
 	error?: string;
 };
 
-/** What the dashboard shows about this server, read live from Tetra. */
+/** What the dashboard shows about this server, read live from Kermo. */
 export type HostSummary = {
 	hostname: string | null;
 	os: string | null;
 	arch: string | null;
-	/** The `agent.capabilities` payload: Tetra's module list. */
+	/** The `agent.capabilities` payload: Kermo's module list. */
 	capabilities: Record<string, unknown> | null;
 };
 
@@ -352,12 +352,12 @@ function fixtureQuadletFiles(): ManagedHostQuadletFile[] {
 		},
 		{
 			filename: 'demo-web/index.html',
-			path: '/home/a11y/.local/share/tetra/quadlets/demo-web/index.html',
+			path: '/home/a11y/.local/share/kermo/quadlets/demo-web/index.html',
 			quadlet: false
 		},
 		{
 			filename: 'demo-web/default.conf',
-			path: '/home/a11y/.local/share/tetra/quadlets/demo-web/default.conf',
+			path: '/home/a11y/.local/share/kermo/quadlets/demo-web/default.conf',
 			quadlet: false
 		}
 	];
@@ -369,8 +369,8 @@ function fixtureQuadletDetail(
 ): ManagedHostQuadletDetail {
 	const filesBaseDir =
 		scope === 'system'
-			? '/var/lib/tetra/quadlets/demo-web'
-			: '/home/a11y/.local/share/tetra/quadlets/demo-web';
+			? '/var/lib/kermo/quadlets/demo-web'
+			: '/home/a11y/.local/share/kermo/quadlets/demo-web';
 	return {
 		scope,
 		baseDir:
@@ -554,7 +554,7 @@ function companionFilenameForEditor(filename: string, bundleName: string) {
 }
 
 /**
- * Run a module action as the signed-in user. Tetra authorizes it against the
+ * Run a module action as the signed-in user. Kermo authorizes it against the
  * user's session token; a failed action comes back as `ok: false`.
  */
 async function dispatchHostCommand(command: {
@@ -563,14 +563,14 @@ async function dispatchHostCommand(command: {
 	payload: Record<string, unknown> | null;
 }): Promise<AgentResponse> {
 	try {
-		const payload = await tetraCall('module.dispatch', {
+		const payload = await kermoCall('module.dispatch', {
 			module: command.module,
 			action: command.action,
 			payload: command.payload ?? {}
 		});
 		return { ok: true, payload };
 	} catch (cause) {
-		if (isTetraError(cause, 'action_failed')) return { ok: false, error: cause.message };
+		if (isKermoError(cause, 'action_failed')) return { ok: false, error: cause.message };
 		throw cause;
 	}
 }
@@ -974,7 +974,7 @@ export const listManagedHostQuadlets = command(
 				baseDir:
 					scope === 'system' ? '/etc/containers/systemd' : '/home/a11y/.config/containers/systemd',
 				filesBaseDir:
-					scope === 'system' ? '/var/lib/tetra/quadlets' : '/home/a11y/.local/share/tetra/quadlets',
+					scope === 'system' ? '/var/lib/kermo/quadlets' : '/home/a11y/.local/share/kermo/quadlets',
 				files: fixtureQuadletFiles()
 			};
 		}
@@ -1073,8 +1073,8 @@ export const saveManagedHostQuadlet = command(quadletSaveParams, async (params) 
 					scope === 'system' ? '/etc/containers/systemd' : '/home/a11y/.config/containers/systemd',
 				files_base_dir:
 					scope === 'system'
-						? `/var/lib/tetra/quadlets/${quadletBundleName(filename)}`
-						: `/home/a11y/.local/share/tetra/quadlets/${quadletBundleName(filename)}`,
+						? `/var/lib/kermo/quadlets/${quadletBundleName(filename)}`
+						: `/home/a11y/.local/share/kermo/quadlets/${quadletBundleName(filename)}`,
 				installed: resources.map((resource) => ({ filename: resource.filename })),
 				files,
 				written: true,
@@ -1101,8 +1101,8 @@ const fixtureAppTimestamp = Date.parse('2026-01-01T00:00:00.000Z') / 1000;
 
 function fixtureAppBundleDir(scope: ManagedHostQuadletScope) {
 	return scope === 'system'
-		? '/var/lib/tetra/quadlets/demo-web'
-		: '/home/a11y/.local/share/tetra/quadlets/demo-web';
+		? '/var/lib/kermo/quadlets/demo-web'
+		: '/home/a11y/.local/share/kermo/quadlets/demo-web';
 }
 
 function fixtureAppServices(): ManagedHostAppService[] {
@@ -1381,7 +1381,7 @@ export const createManagedHostApp = command(
 				scope,
 				recipe: recipe.recipeYaml,
 				templates: recipe.templates,
-				// Tetra recomputes the digest and refuses the install on a
+				// Kermo recomputes the digest and refuses the install on a
 				// mismatch. Only the Fyra Labs catalog claims `official` or
 				// `community`; recipes from added catalogs are `custom`.
 				source: recipe.source,

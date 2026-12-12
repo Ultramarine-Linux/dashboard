@@ -126,7 +126,7 @@ COPY --from=build --chown=65532:65532 /state/ /var/lib/
 # Listen on every interface inside the container so the published port works.
 # The Quadlet publishes it on the host's 127.0.0.1:3972 only, behind Caddy.
 # On SIGTERM adapter-node waits up to SHUTDOWN_TIMEOUT seconds for requests in
-# flight (30 by default), then Dashboard closes its Tetra connection. Keep the
+# flight (30 by default), then Dashboard closes its Kermo connection. Keep the
 # total well under Podman's 10-second stop timeout.
 # Without ORIGIN, adapter-node takes the scheme from X-Forwarded-Proto, which
 # Caddy sets (and strips from clients); otherwise it assumes https, and a page
@@ -142,7 +142,7 @@ ENV NODE_ENV=production \
 EXPOSE 3972
 
 # Distroless :nonroot runs as 65532. The Quadlet overrides it with the host
-# UID of ultramarine-dashboard, which Tetra identifies on its socket; the
+# UID of ultramarine-dashboard, which Kermo identifies on its socket; the
 # files above are world-readable, so any UID can run them.
 USER 65532:65532
 ENTRYPOINT ["/nodejs/bin/node"]

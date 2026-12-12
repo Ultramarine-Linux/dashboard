@@ -1,6 +1,6 @@
 /**
- * Dashboard-facing mirrors of the Tetra `apps` module payloads (see
- * `src/types.rs` and `docs/agent-protocol.md` in the tetra repo). Field names
+ * Dashboard-facing mirrors of the Kermo `apps` module payloads (see
+ * `src/types.rs` and `docs/agent-protocol.md` in the kermo repo). Field names
  * stay in snake_case so payloads can be forwarded to the agent as-is.
  */
 
@@ -12,8 +12,8 @@ export type HostAppRecipeSource =
 	| { source: 'file'; recipe_path: string; templates_dir?: string | null };
 
 /**
- * `RecipeSource`: the catalog claim and verified bundle digest Tetra keeps
- * for an app. Apps cooked before Tetra recorded it have none.
+ * `RecipeSource`: the catalog claim and verified bundle digest Kermo keeps
+ * for an app. Apps cooked before Kermo recorded it have none.
  */
 export type HostAppSource = {
 	catalog: 'official' | 'community' | 'custom';

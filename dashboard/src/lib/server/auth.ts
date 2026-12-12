@@ -13,7 +13,7 @@ import { dashboardBrand } from '#lib/branding.js';
 
 /**
  * Better Auth only backs the OIDC provider for apps. Dashboard logins,
- * second factors and passkeys all go through Tetra.
+ * second factors and passkeys all go through Kermo.
  *
  * Keep the plugin list in sync with auth.config.ts.
  */
